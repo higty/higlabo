@@ -745,25 +745,25 @@ dialog {
   word-break: break-all;
 }
 
-.data-view {
+.data-view:not([view-type]) {
   position: relative;
   height: 100%;
 }
-.data-view > * {
+.data-view:not([view-type]) > * {
   height: 100%;
 }
-.data-view .view-panel {
+.data-view:not([view-type]) .view-panel {
   display: grid;
   grid-template-rows: min-content 1fr 40px;
   height: 100%;
 }
-.data-view .view-panel > .panel-menu > .panel-menu-row {
+.data-view:not([view-type]) .view-panel > .panel-menu > .panel-menu-row {
   height: 40px;
   display: flex;
   align-items: center;
   box-sizing: border-box;
 }
-.data-view .view-panel > .panel-menu > .panel-menu-row .panel-menu-item {
+.data-view:not([view-type]) .view-panel > .panel-menu > .panel-menu-row .panel-menu-item {
   min-width: 40px;
   height: 40px;
   display: flex;
@@ -772,38 +772,38 @@ dialog {
   box-sizing: border-box;
   cursor: pointer;
 }
-.data-view .view-panel > .panel-menu > .panel-menu-row .panel-menu-item:hover {
+.data-view:not([view-type]) .view-panel > .panel-menu > .panel-menu-row .panel-menu-item:hover {
   background-color: var(--color-menu-link-hover);
 }
-.data-view .view-panel > .panel-menu > .panel-menu-row input[name=SearchText] {
+.data-view:not([view-type]) .view-panel > .panel-menu > .panel-menu-row input[name=SearchText] {
   width: 200px;
 }
 @media screen and (max-width: 600px) {
-  .data-view .view-panel > .panel-menu > .panel-menu-row input[name=SearchText] {
+  .data-view:not([view-type]) .view-panel > .panel-menu > .panel-menu-row input[name=SearchText] {
     width: 100px;
   }
 }
-.data-view .view-panel > .record-list-panel {
+.data-view:not([view-type]) .view-panel > .record-list-panel {
   width: 100%;
   height: 100%;
   overflow-y: auto;
 }
-.data-view .view-panel > .footer-panel {
+.data-view:not([view-type]) .view-panel > .footer-panel {
   display: flex;
   align-items: center;
   height: 40px;
 }
-.data-view .detail-panel {
+.data-view:not([view-type]) .detail-panel {
   width: 100%;
   margin: 0 auto;
   height: 100%;
   overflow-y: auto;
 }
-.data-view .detail-panel .edit-record-panel {
+.data-view:not([view-type]) .detail-panel .edit-record-panel {
   width: calc(100% - 24px);
   margin: 12px auto;
 }
-.data-view .right-panel {
+.data-view:not([view-type]) .right-panel {
   position: absolute;
   width: 400px;
   max-width: 100vw;
@@ -813,7 +813,7 @@ dialog {
   right: 0;
 }
 @media (max-width: 500px) {
-  .data-view .right-panel {
+  .data-view:not([view-type]) .right-panel {
     width: calc(100vw - 100px);
   }
 }
@@ -875,13 +875,13 @@ dialog {
 /*-------------------------------------------------------
     Color settings
 -------------------------------------------------------*/
-.data-view .view-panel .panel-menu-row {
+.data-view:not([view-type]) .view-panel .panel-menu-row {
   background-color: var(--color-panel-menu-bg);
 }
-.data-view .view-panel > .footer-panel {
+.data-view:not([view-type]) .view-panel > .footer-panel {
   background-color: var(--color-panel-menu-bg);
 }
-.data-view .right-panel {
+.data-view:not([view-type]) .right-panel {
   background-color: var(--color-panel-bg);
   border: solid 1px var(--color-border);
 }

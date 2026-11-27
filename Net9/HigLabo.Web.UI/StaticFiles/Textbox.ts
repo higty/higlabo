@@ -124,6 +124,9 @@ export class Textbox {
         });
     }
     public setTextareaHeight(textbox: Element) {
+        if (window.getComputedStyle(textbox).getPropertyValue("field-sizing") == "content") {
+            return;
+        }
         const tx = textbox;
         $(tx).setStyle("height", "0");
         $(tx).setStyle("height", tx.scrollHeight + "px");

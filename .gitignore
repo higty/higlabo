@@ -54,6 +54,9 @@ bld/
 *.log
 *.scc
 
+# Keep the log library source project visible despite the *.log rule.
+!Net9/HigLabo.Web.Log/
+
 # Visual C++ cache files
 ipch/
 *.aps

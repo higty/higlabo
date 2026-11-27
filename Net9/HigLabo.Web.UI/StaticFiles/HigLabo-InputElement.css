@@ -266,6 +266,7 @@
 
 input[type=text],
 input[type=password],
+input[type=number],
 .input-record,
 textarea {
   background-color: var(--color-form-element-bg);
@@ -274,6 +275,7 @@ textarea {
 }
 input[type=text]:focus,
 input[type=password]:focus,
+input[type=number]:focus,
 .input-record:focus,
 textarea:focus {
   border-color: var(--color-form-element-focus);
@@ -281,6 +283,7 @@ textarea:focus {
 
 input[type=text]:hover,
 input[type=password]:hover,
+input[type=number]:hover,
 textarea:hover {
   background-color: var(--color-form-element-hover);
 }
@@ -303,6 +306,7 @@ select:focus {
 
 input[type=text],
 input[type=password],
+input[type=number],
 .input-record,
 textarea {
   background-color: var(--color-form-element-bg);
@@ -311,6 +315,7 @@ textarea {
 }
 input[type=text]:focus,
 input[type=password]:focus,
+input[type=number]:focus,
 .input-record:focus,
 textarea:focus {
   border-color: var(--color-form-element-focus);
@@ -318,6 +323,7 @@ textarea:focus {
 
 input[type=text]:hover,
 input[type=password]:hover,
+input[type=number]:hover,
 textarea:hover {
   background-color: var(--color-form-element-hover);
 }

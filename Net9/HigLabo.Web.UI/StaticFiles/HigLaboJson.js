@@ -222,6 +222,9 @@ export class HigLaboJson {
                                         parameter[name] = childElement.getAttribute("value");
                                     }
                                 }
+                                else if (childElement.hasAttribute("hig-attribute-key") == true) {
+                                    r[name] = childElement.getAttribute(childElement.getAttribute("hig-attribute-key"));
+                                }
                                 else if (childElement.getAttribute("contenteditable") == "true") {
                                     r[name] = childElement.innerHTML;
                                 }
@@ -276,6 +279,9 @@ export class HigLaboJson {
                                     if (childElement.getAttribute("current") == "true") {
                                         parameter[name] = childElement.getAttribute("value");
                                     }
+                                }
+                                else if (childElement.hasAttribute("hig-attribute-key") == true) {
+                                    parameter[name] = childElement.getAttribute(childElement.getAttribute("hig-attribute-key"));
                                 }
                                 else if (childElement.getAttribute("contenteditable") == "true") {
                                     parameter[name] = childElement.innerHTML;

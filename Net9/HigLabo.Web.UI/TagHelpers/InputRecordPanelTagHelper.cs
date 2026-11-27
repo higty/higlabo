@@ -24,6 +24,7 @@ public class InputRecordPanelTagHelper : TagHelper
         output.Attributes.Add("tabindex", this.TabIndex);
         output.Attributes.Add("show-data-record-popup-panel", "true");
 
+        output.Attributes.Add("prevent-default", this.PreventDefault.ToString().ToLower());
         output.Attributes.Add("allow-search", this.AllowSearch.ToString().ToLower());
         output.Attributes.Add("footer-visible", this.FooterVisible.ToString().ToLower());
         output.Attributes.Add("search-default-list", this.SearchDefaultList.ToString().ToLower());
@@ -43,7 +44,6 @@ public class InputRecordPanelTagHelper : TagHelper
             output.Attributes.Add("template-id", this.TemplateId);
         }
 
-        output.Attributes.Add("prevent-default", this.PreventDefault.ToString().ToLower());
 
         await base.ProcessAsync(context, output);
     }

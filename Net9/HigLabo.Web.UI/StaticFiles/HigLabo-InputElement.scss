@@ -14,6 +14,7 @@
 
 input[type=text],
 input[type=password],
+input[type=number],
 .input-record,
 textarea {
     background-color: var(--color-form-element-bg);
@@ -27,6 +28,7 @@ textarea {
 
 input[type=text],
 input[type=password],
+input[type=number],
 textarea {
     &:hover {
         background-color: var(--color-form-element-hover);
@@ -58,6 +60,7 @@ select {
 
 input[type=text],
 input[type=password],
+input[type=number],
 .input-record,
 textarea {
     background-color: var(--color-form-element-bg);
@@ -71,6 +74,7 @@ textarea {
 
 input[type=text],
 input[type=password],
+input[type=number],
 textarea {
     &:hover {
         background-color: var(--color-form-element-hover);

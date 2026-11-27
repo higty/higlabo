@@ -39,7 +39,7 @@ See article.
 https://www.codeproject.com/Articles/5372480/Csharp-OpenAI-library-that-support-Assistants-API
 
 See sample code.
-https://github.com/higty/higlabo/blob/master/Net8/HigLabo.OpenAI.SampleConsoleApp/OpenAIPlayground.cs
+https://github.com/higty/higlabo/blob/master/Net9/HigLabo.OpenAI.SampleConsoleApp/OpenAIPlayground.cs
 
 Set up: HigLabo.OpenAI from Nuget, and also add HigLabo.Core, HigLabo.NewtonsoftJson.
 I test against latest version of these three packages.
@@ -48,10 +48,10 @@ How to use? It is easy to use!
 ```
 var cl = new OpenAIClient("API Key");
 var p = new ResponseCreateParameter();
-p.Model = "gpt-4o";
+p.Model = ModelNames.Gpt_6_2_Astra;
 p.Input.AddUserMessage($"How to enjoy coffee near by Shibuya? Please search shop list from web.");
 p.Tools = [];
-p.Tools.Add(new ToolObject("web_search_preview"));
+p.Tools.Add(new WebSearchTool());
 var result = new ResponseStreamResult();
 await foreach (string text in cl.ResponseCreateStreamAsync(p, result, CancellationToken.None))
 {
@@ -76,7 +76,7 @@ var cl = new OpenAIClient("API Key"); // OpenAI
 --var cl = new OpenAIClient(new AzureSettings("API KEY", "https://tinybetter-work-for-our-future.openai.azure.com/", "MyDeploymentName"));
 --var cl = new OpenAIClient(new GroqSettings("API Key")); // Groq, llama, mixtral, gemma
 var result = new ChatCompletionStreamResult();
-await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", "gpt-4", result, CancellationToken.None))
+await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", ModelNames.Gpt_6_1_Terra, result, CancellationToken.None))
 {
     Console.Write(text);
 }
@@ -84,6 +84,8 @@ Console.WriteLine();
 Console.WriteLine("***********************");
 Console.WriteLine("Finish reason: " + result.GetFinishReason());
 ```
+
+Historical example for the retired Assistants API. See the [migration guide](https://developers.openai.com/api/docs/assistants/migration) for Responses and Conversations.
 
 ```
 var p = new RunCreateParameter();
@@ -106,11 +108,11 @@ Console.WriteLine(JsonConvert.SerializeObject(result.Message));
 Generate new image from other uploaded image and save generated image to local folder.
 ```
 var p = new ResponseCreateParameter();
-p.Model = "gpt-5";
+p.Model = ModelNames.Gpt_6_2_Sol;
 p.Input.AddUserMessage("Please change this image to anime-inspired look style and generate new image.");
-p.Input[0].AddImage("image/png", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Tsurugi.jpg")));
+p.Input[0].AddImage("image/jpeg", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Tsurugi.jpg")));
 p.Tools = [];
-p.Tools.Add(new Tool("image_generation"));
+p.Tools.Add(new ImageGenerationTool { Model = ModelNames.Gpt_Image_2_6_Sunburst });
 
 Console.WriteLine("Generateing...");
 var res = await cl.ResponseCreateAsync(p, CancellationToken.None);
@@ -131,10 +133,7 @@ foreach (var output in res.Output)
             Console.WriteLine(output.Revised_Prompt);
             var imageData = Convert.FromBase64String(output.Result);
             var folderPath = Path.Combine(Environment.CurrentDirectory, "Generated");
-            if (Directory.Exists(folderPath))
-            {
-                Directory.CreateDirectory(folderPath);
-            }
+            Directory.CreateDirectory(folderPath);
             var filePath = Path.Combine(Environment.CurrentDirectory, "Generated", $"Image_{DateTime.Now.ToString("yyyyMMdd_HHmmss")}.png");
             File.WriteAllBytes(filePath, imageData);
             Console.WriteLine("File is saved to");
@@ -144,6 +143,8 @@ foreach (var output in res.Output)
     }
 }
 ```
+
+Historical example for the retired Videos API.
 
 ```
 var cl = OpenAIClient;
