@@ -29,9 +29,15 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
     public String RawRequestPathAndQuery { get; private set; } = "";
 
     public bool IsAddWebAccessLog { get; set; } = true;
+    public WebAccessLogPropertySetter PropertySetter { get; }
 
     public LogFilter(IHttpContextAccessor accessor, LogBackgroundService backgroundService)
+        : this(accessor, backgroundService, new WebAccessLogPropertySetter())
     {
+    }
+    public LogFilter(IHttpContextAccessor accessor, LogBackgroundService backgroundService, WebAccessLogPropertySetter propertySetter)
+    {
+        this.PropertySetter = propertySetter;
         this.HttpContext = accessor.HttpContext!;
         this.BackgroundService = backgroundService;
     }
@@ -45,7 +51,7 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
     {
         var f = this.HttpContext.Features.Get<IExceptionHandlerFeature>();
         var ex = f?.Error;
-        _ = await this.AddLogAsync(ex);
+        await this.AddLogAsync(ex);
         await next();
     }
     public virtual async Task OnExceptionAsync(ExceptionContext context)
@@ -61,10 +67,6 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
         else
         {
             if (ex is WebServerException)
-            {
-                context.Result = new WebApiActionResult(HttpStatusCode.BadRequest, "Error", ex.Message);
-            }
-            else if (ex is WebServerException && ex.Message == String.Format(T.Text.FileSizeMustBeSmallerThan_, "20MB"))
             {
                 context.Result = new WebApiActionResult(HttpStatusCode.BadRequest, "Error", ex.Message);
             }
@@ -93,7 +95,7 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
         {
             errorLevel = 0;
         }
-        else if (req.GetUserAgent() == "IIS Application Initialization Preload")
+        else if (userAgent == "IIS Application Initialization Preload")
         {
             errorLevel = 0;
         }
@@ -112,7 +114,7 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
                 if (this.IsAddWebAccessLog)
                 {
                     var rWebAccessLog = new WebAccessLogTable.Record();
-                    await rWebAccessLog.SetPropertyAsync(this.HttpContext, this.BeginRequestTime, this.GetUserId(), null);
+                    await this.PropertySetter.SetPropertyAsync(rWebAccessLog, this.HttpContext, this.BeginRequestTime, this.GetUserId(), null);
                     this.BackgroundService.AddWebAccessLog(rWebAccessLog);
                 }
             }
@@ -121,7 +123,7 @@ public class LogFilter : IAsyncAuthorizationFilter, IAsyncResultFilter, IAsyncEx
                 var errorLevel = this.GetErrorLevel(ex);
                 var rErrorLog = ErrorLogTable.Record.Create(ex, errorLevel, this.GetUserId());
                 var rWebAccessLog = new WebAccessLogTable.Record();
-                await rWebAccessLog.SetPropertyAsync(this.HttpContext, this.BeginRequestTime, this.GetUserId(), rErrorLog.LogId);
+                await this.PropertySetter.SetPropertyAsync(rWebAccessLog, this.HttpContext, this.BeginRequestTime, this.GetUserId(), rErrorLog.LogId);
                 this.BackgroundService.AddWebAccessLog(rWebAccessLog, rErrorLog);
             }
             this._LogAdded = true;
