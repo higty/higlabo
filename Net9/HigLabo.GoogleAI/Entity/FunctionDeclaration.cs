@@ -9,6 +9,8 @@ public class FunctionDeclaration
     public string Description { get; set; } = "";
     [JsonConverter(typeof(PreserveCaseJsonConverter))]
     public object? Parameters { get; set; }
+    [JsonConverter(typeof(PreserveCaseJsonConverter))]
+    public object? ParametersJsonSchema { get; set; }
 
     public override string ToString()
     {

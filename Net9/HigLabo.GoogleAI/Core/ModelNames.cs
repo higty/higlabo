@@ -14,6 +14,10 @@ public static class ModelNames
     public const string Gemini_2_5_Flash_Lite = "gemini-2.5-flash-lite";
     public const string Gemini_2_5_Flash_Lite_Preview_09_2025 = "gemini-2.5-flash-lite-preview-09-2025";
 
+    public const string Gemini_4_Hydrogen = "gemini-4-hydrogen";
+    public const string Gemini_4_Carbon = "gemini-4-carbon";
+    public const string Gemini_4_Argon = "gemini-4-argon";
+
     public const string Gemini_3_8_Flash = "gemini-3.8-flash";
     public const string Gemini_3_7_Flash = "gemini-3.7-flash";
     public const string Gemini_3_6_Flash = "gemini-3.6-flash";
@@ -33,10 +37,13 @@ public static class ModelNames
     public const string Gemini_3_1_Flash_Lite_Image = "gemini-3.1-flash-lite-image";
     public const string Gemini_3_1_Flash_Image_Preview = "gemini-3.1-flash-image-preview";
     public const string Gemini_2_5_Flash_Image = "gemini-2.5-flash-image";
+    public const string Gemini_Omni_1_2_Flash = "gemini-omni-1.2-flash";
     public const string Gemini_Omni_1_1_Flash = "gemini-omni-1.1-flash";
     public const string Gemini_Omni_Flash_Preview = "gemini-omni-flash-preview";
 
     // ===== Audio =====
+    public const string Gemini_3_8_Flash_Tts = "gemini-3.8-flash-tts";
+    public const string Gemini_3_8_Flash_Lite_Tts = "gemini-3.8-flash-lite-tts";
     public const string Gemini_3_8_Live = "gemini-3.8-live";
     public const string Gemini_3_8_Live_Extended_Thinking = "gemini-3.8-live-extended-thinking";
     public const string Gemini_3_5_Transcribe = "gemini-3.5-transcribe";
@@ -76,15 +83,27 @@ public static class ModelNames
 
     public static decimal? CalculateCost(string modelName, UsageMetadata usage)
     {
+        return CalculateCost(modelName, usage, DateOnly.FromDateTime(DateTime.UtcNow));
+    }
+
+    public static decimal? CalculateCost(string modelName, UsageMetadata usage, DateOnly usageDate)
+    {
+        // Standard paid-tier token pricing: https://aistudio.google.com/docs/pricing
         switch (modelName.Trim().ToLowerInvariant())
         {
+            case Gemini_4_Hydrogen:
+                return CalculateCost(usage, 1.50m, 0.075m, 7.50m);
+            case Gemini_4_Carbon:
+            case Gemini_4_Argon:
+                return usageDate < new DateOnly(2026, 12, 1)
+                    ? CalculateCost(usage, 2.00m, 0.10m, 10.00m)
+                    : CalculateCost(usage, 4.00m, 0.20m, 20.00m);
             case Gemini_3_8_Flash:
             case Gemini_3_7_Flash:
-                // Introductory Standard pricing through 2026-12-31; then 1.50 / 0.15 / 7.50 USD per 1M tokens.
-                // https://ai.google.dev/gemini-api/docs/pricing
-                return CalculateCost(usage, 0.75m, 0.075m, 3.75m);
             case Gemini_3_6_Flash:
-                return CalculateCost(usage, 1.50m, 0.15m, 7.50m);
+                return usageDate < new DateOnly(2027, 1, 1)
+                    ? CalculateCost(usage, 0.75m, 0.075m, 3.75m)
+                    : CalculateCost(usage, 1.50m, 0.15m, 7.50m);
             case Gemini_3_5_Flash:
                 return CalculateCost(usage, 1.50m, 0.15m, 9.00m);
             case Gemini_3_5_Flash_Lite:

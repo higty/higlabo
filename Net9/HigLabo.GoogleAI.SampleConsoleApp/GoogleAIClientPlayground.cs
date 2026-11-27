@@ -24,6 +24,7 @@ public class GoogleAIClientPlayground
         SetSetting();
         //await ModelsList();
         //await Embedding();
+        //await CreateInteraction();
         //await GenerateContent();
         //await GenerateContentAsStream();
         //await GenerateContentAsStream1();
@@ -74,7 +75,7 @@ public class GoogleAIClientPlayground
         var cl = GoogleAIClient;
 
         var p = new ModelsEmbedContentParameter();
-        p.Model = ModelNames.Gemini_Embedding_001;
+        p.Model = ModelNames.Gemini_Embedding_2;
         p.SetText("How to enjoy Japan?");
 
         var res = await cl.EmbedContentAsync(p);
@@ -82,6 +83,18 @@ public class GoogleAIClientPlayground
         Console.WriteLine(iRes.RequestBodyText);
         Console.WriteLine();
         Console.WriteLine(iRes.ResponseBodyText);
+    }
+
+    private async ValueTask CreateInteraction()
+    {
+        var request = new InteractionsCreateParameter
+        {
+            Model = ModelNames.Gemini_4_Hydrogen,
+            GenerationConfig = new { thinking_level = "medium" },
+        };
+        request.SetInput("How to enjoy Japan?");
+        var response = await this.GoogleAIClient.InteractionsCreateAsync(request);
+        Console.WriteLine(response.GetOutputText());
     }
 
     private async ValueTask GenerateContent()
@@ -390,7 +403,7 @@ public class GoogleAIClientPlayground
         var cl = GoogleAIClient;
 
         var p = new ModelsGenerateContentParameter();
-        p.Model = ModelNames.Gemini_3_1_Flash_Image_Preview;
+        p.Model = ModelNames.Gemini_3_1_Flash_Image;
         var path = Path.Combine(Environment.CurrentDirectory, "Image", "KamuiCape.jpg");
         p.AddMessage("この画像をピカソ風にしてください。", "image/jpeg", File.ReadAllBytes(path));
         var result = new GenerateContentStreamResult();
@@ -418,7 +431,7 @@ public class GoogleAIClientPlayground
         var cl = GoogleAIClient;
 
         var p = new ModelsGenerateContentParameter();
-        p.Model = ModelNames.Gemini_3_1_Flash_Image_Preview;
+        p.Model = ModelNames.Gemini_3_1_Flash_Image;
 
         var content = new Content();
         content.Parts.Add(new ContentPart("Please generate an image of the person from the second image seated at the table shown in the first image. " +

@@ -62,6 +62,7 @@ public class MessagesTests
         Assert.AreEqual("Hello", text.ToString());
         if (overload == 2)
         {
+            Assert.IsTrue(result.IsComplete);
             Assert.AreEqual("Hello", result.GetText());
             Assert.AreEqual("end_turn", result.GetStopReason());
             Assert.AreEqual(15, result.GetUsageResult()!.GetTotalInputTokens());
@@ -113,8 +114,116 @@ public class MessagesTests
 
         Assert.AreEqual(HttpStatusCode.BadRequest, error.Response.StatusCode);
         Assert.AreEqual("invalid_request_error", error.Error.Type);
+        Assert.AreEqual("thread_not_found", error.Error.Details?.Error_Code);
         Assert.AreEqual("Invalid content for message role", error.Message);
         Assert.AreEqual("2026-10-21", error.Request.Headers.GetValues("anthropic-version").Single());
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SendsCurrentModelOptionsAndContinuesThread(bool stream)
+    {
+        using var handler = new ResponseHandler();
+        using var httpClient = new HttpClient(handler);
+        var settings = new AnthropicSettings("test-key") { BetaVersion = "message-threads-2026-08-12" };
+        var client = new AnthropicClient(settings, httpClient);
+        ((AnthropicJsonConverter)client.JsonConverter).SerializeSetting.NullValueHandling = NullValueHandling.Include;
+        var parameter = new MessagesParameter
+        {
+            Model = ModelNames.ClaudeFable5_2,
+            System = "Answer briefly.",
+            Tools = [new AnthropicTool("get_weather", "Get weather")],
+            Output_Config = new { effort = "low" },
+            Cache_Control = new { type = "ephemeral" },
+            Speed = "fast",
+            Thread = new MessageThread("create"),
+        };
+        parameter.AddUserMessage("Hello");
+        var first = await client.MessagesAsync(parameter);
+        Assert.AreEqual("claude-fable-5-2", (string?)handler.Body!["model"]);
+        Assert.AreEqual("Answer briefly.", (string?)handler.Body["system"]);
+        Assert.IsNotNull(handler.Body["tools"]);
+        Assert.AreEqual("create", (string?)handler.Body["thread"]?["type"]);
+        Assert.IsNull(((JObject)handler.Body["thread"]!).Property("previous_message_id"));
+        Assert.AreEqual("fast", first.Usage.Speed);
+        Assert.AreEqual("signed-thinking", first.Content[2].Signature);
+
+        parameter.Thread = new MessageThread("continue", first.Id);
+        parameter.Messages.Clear();
+        parameter.AddUserMessage("Follow-up");
+        if (stream)
+        {
+            var result = new MessagesStreamResult();
+            await foreach (var item in client.MessagesStreamAsync(parameter, result, CancellationToken.None)) { }
+            Assert.IsTrue(result.IsComplete);
+            Assert.AreEqual("msg_test", result.Message?.Id);
+            Assert.AreEqual("fast", result.GetUsageResult()?.Speed);
+            Assert.AreEqual("signed-thinking", result.DeltaList.Single(el => el.Delta.Type == "signature_delta").Delta.Signature);
+        }
+        else
+        {
+            await client.MessagesAsync(parameter);
+        }
+
+        Assert.AreEqual(settings.BetaVersion, handler.BetaVersion);
+        Assert.AreEqual("fast", (string?)handler.Body!["speed"]);
+        Assert.AreEqual("low", (string?)handler.Body["output_config"]?["effort"]);
+        Assert.AreEqual("ephemeral", (string?)handler.Body["cache_control"]?["type"]);
+        Assert.AreEqual("continue", (string?)handler.Body["thread"]?["type"]);
+        Assert.AreEqual(first.Id, (string?)handler.Body["thread"]?["previous_message_id"]);
+        Assert.IsNull(handler.Body.Property("system"));
+        Assert.IsNull(handler.Body.Property("tools"));
+        Assert.AreEqual("Follow-up", (string?)handler.Body["messages"]?.Single()["content"]);
+    }
+
+    [DataTestMethod]
+    [DataRow(ModelNames.ClaudeFable5_2, "58.2")]
+    [DataRow(ModelNames.ClaudeMythos5_2, "58.2")]
+    [DataRow(ModelNames.ClaudeFable5_1, "72.75")]
+    [DataRow(ModelNames.ClaudeMythos5_1, "72.75")]
+    [DataRow(ModelNames.ClaudeOpus5_5, "29.2")]
+    [DataRow(ModelNames.ClaudeSonnet5_5, "14.6")]
+    public void CurrentModelsHaveExpectedOutputLimitAndTokenPrices(string model, string price)
+    {
+        var parameter = new MessagesParameter { Model = model };
+        parameter.SetMaxTokens();
+        var usage = new MessageUsage
+        {
+            Input_Tokens = 1_000_000,
+            Cache_Creation_Input_Tokens = 1_000_000,
+            Cache_Read_Input_Tokens = 1_000_000,
+            Output_Tokens = 1_000_000,
+        };
+
+        var expected = decimal.Parse(price, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual(128_000, parameter.Max_Tokens);
+        Assert.AreEqual(expected, ModelNames.CalculateCost(model, usage));
+        if (model is ModelNames.ClaudeFable5_2 or ModelNames.ClaudeMythos5_2 or ModelNames.ClaudeOpus5_5)
+        {
+            usage.Speed = "fast";
+            Assert.AreEqual(expected * 2, ModelNames.CalculateCost(model, usage));
+        }
+    }
+
+    [TestMethod]
+    public void HaikuPricingThresholdIncludesCacheReadsAndWrites()
+    {
+        var parameter = new MessagesParameter { Model = ModelNames.ClaudeHaiku5_5 };
+        parameter.SetMaxTokens();
+        Assert.AreEqual(128_000, parameter.Max_Tokens);
+
+        var usage = new MessageUsage
+        {
+            Input_Tokens = 90_000,
+            Cache_Creation_Input_Tokens = 5_000,
+            Cache_Read_Input_Tokens = 5_000,
+            Output_Tokens = 1_000,
+        };
+        Assert.AreEqual(0.010175m, ModelNames.CalculateCost(parameter.Model, usage));
+
+        usage.Cache_Read_Input_Tokens++;
+        Assert.AreEqual(0.05087505m, ModelNames.CalculateCost(parameter.Model, usage));
     }
 
     private static MessagesParameter CreateParameter()
@@ -180,7 +289,7 @@ public class MessagesTests
             {
                 return new HttpResponseMessage(HttpStatusCode.BadRequest)
                 {
-                    Content = new StringContent("""{"type":"error","error":{"type":"invalid_request_error","message":"Invalid content for message role"}}""", Encoding.UTF8, "application/json"),
+                    Content = new StringContent("""{"type":"error","error":{"type":"invalid_request_error","message":"Invalid content for message role","details":{"error_code":"thread_not_found"}}}""", Encoding.UTF8, "application/json"),
                 };
             }
             var stream = (bool?)Body["stream"] == true;
@@ -194,14 +303,14 @@ public class MessagesTests
 
     private const string MessageResponse = """
         {"id":"msg_test","type":"message","role":"assistant","model":"claude-sonnet-4-6",
-         "content":[{"type":"text","text":"Hello"},{"type":"tool_use","id":"tool_test","name":"get_weather","input":{"CityName":"Tokyo"}}],
+         "content":[{"type":"text","text":"Hello"},{"type":"tool_use","id":"tool_test","name":"get_weather","input":{"CityName":"Tokyo"}},{"type":"thinking","thinking":"Thinking","signature":"signed-thinking"}],
          "stop_reason":"tool_use","stop_sequence":null,
-         "usage":{"input_tokens":10,"cache_creation_input_tokens":3,"cache_read_input_tokens":2,"output_tokens":7}}
+         "usage":{"input_tokens":10,"cache_creation_input_tokens":3,"cache_read_input_tokens":2,"output_tokens":7,"speed":"fast"}}
         """;
 
     private const string StreamResponse = """
         event: message_start
-        data: {"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-6","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"cache_creation_input_tokens":3,"cache_read_input_tokens":2,"output_tokens":0}}}
+        data: {"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-6","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"cache_creation_input_tokens":3,"cache_read_input_tokens":2,"output_tokens":0,"speed":"fast"}}}
 
         event: content_block_start
         data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
@@ -211,6 +320,15 @@ public class MessagesTests
 
         event: content_block_stop
         data: {"type":"content_block_stop","index":0}
+
+        event: content_block_start
+        data: {"type":"content_block_start","index":1,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"signature_delta","signature":"signed-thinking"}}
+
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":1}
 
         event: message_delta
         data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":7}}

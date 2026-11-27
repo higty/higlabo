@@ -1,4 +1,6 @@
 ﻿Release note
+2026-11-20 updated. Added GPT-Live-1.1 and Live WebRTC session creation with voice, delegation and wake-policy configuration.
+2026-11-18 updated. Added GPT-6.2 Astra/Sol model constants and standard text-token cost estimates, including cache writes and long-context rates. Updated the Astra/Sol examples to GPT-6.2.
 2026-11-07 updated. Added GPT-6.1 Terra, GPT-6 Cyber/Rosalind and GPT Image 2.6 model constants; current Responses and image API options; compaction, token counting and response cancellation; JSON image editing; 12-hour cache pricing.
 2026-09-30 updated. Added current model names, Responses reasoning/cache controls, configuration updates and cache-aware token cost estimates.
 2025-03-14 Support Responses API endpoint, and web search, file search and more.
@@ -61,7 +63,40 @@ var edited = await client.ImagesEditsAsync(new ImagesEditsJsonParameter
 
 `ModelNames.CalculateCost(model, usage, "12h")` uses 12-hour cache-write rates. The existing overload assumes `30m`. GPT-6.1 Terra and current GPT-5.6 Terra/Luna standard text rates are included, with long-context adjustments for the documented GPT-5.4/5.5/5.6/6 models. Service tiers, pro mode, regional surcharges, tools and non-text charges require separate accounting. Cyber/Rosalind and new image model constants do not imply account access or a text-price estimate.
 
-This update covers the existing Responses, Chat Completions and image REST/SSE surfaces. Dedicated Agents, Live and Decisions clients and Responses WebSocket transport are not implemented.
+The 2026-11-07 update covers the existing Responses, Chat Completions and image REST/SSE surfaces. Live WebRTC session creation is described below. Dedicated Agents and Decisions clients and Responses WebSocket transport are not implemented.
+
+## GPT-Live-1.1
+
+Use `ModelNames.Gpt_Live_1_1` with `LiveSessionCreateAsync` to exchange a WebRTC peer's SDP offer for a session ID and SDP answer. Voice, initial history, backend delegation and speech-triggered wake settings are configured inside `Session`.
+
+```csharp
+var parameter = new LiveSessionCreateParameter
+{
+    Session = new()
+    {
+        Model = ModelNames.Gpt_Live_1_1,
+        Instructions = "Speak Japanese. Ask the backend for current information.",
+        Audio = new() { Output = new() { Voice = "marin" } },
+        Delegation = new()
+        {
+            Type = "responses",
+            Responses = new()
+            {
+                Model = ModelNames.Gpt_6_Luna,
+                Tools = new() { new WebSearchTool() },
+            },
+        },
+    },
+    Transport = new() { Sdp = sdpOffer },
+};
+var created = await client.LiveSessionCreateAsync(parameter, cancellationToken);
+var sessionId = created.Session.Id;
+var sdpAnswer = created.Transport.Sdp;
+```
+
+Your WebRTC peer handles microphone capture, playback and data-channel events. Apply `sdpAnswer` as its remote description and wait for `session.started`. At the end, send `session.close` and wait for `session.closed` to obtain final usage before closing the peer. The C# API implements the server's session-creation exchange. Follow the [WebRTC quickstart](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live) for the peer and [session guide](https://developers.openai.com/api/docs/guides/live-conversations) for events.
+
+Voice duration costs $0.05 per active minute and $0.02 per standby minute. Backend model and tool charges are separate. `CalculateCost` accepts text-token usage and returns `null` for Live models. See the [GPT-Live-1.1 model](https://developers.openai.com/api/docs/models/gpt-live-1.1) and [delegation guide](https://developers.openai.com/api/docs/guides/live-delegation).
 
 Official references:
 
@@ -73,12 +108,60 @@ Official references:
 - [Image editing](https://developers.openai.com/api/reference/resources/images/methods/edit)
 - [Pricing](https://developers.openai.com/api/docs/pricing)
 
+## Trusted-access models and Azure Foundry
+
+Model constants include `Gpt_6_Cyber`, `Gpt_5_6_Cyber`, `Gpt_5_5_Cyber_Preview` and `Gpt_6_Rosalind`. Access depends on the provider's approval and the selected model. `Gpt_5_5_Cyber_Preview` requires existing OpenAI approval and retires on February 1, 2027.
+
+For Azure OpenAI and Foundry's OpenAI-compatible v1 endpoint, set `AzureSettings.UseV1Api = true` and assign the approved deployment name to `Model`. `EndpointUrl` accepts the resource root or its full `/openai/v1/` URL, using either `openai.azure.com` or `services.ai.azure.com`.
+
+```csharp
+var client = new OpenAIClient(new AzureSettings
+{
+    ApiKey = azureApiKey,
+    EndpointUrl = "https://YOUR-RESOURCE-NAME.services.ai.azure.com/",
+    UseV1Api = true,
+});
+var parameter = new ResponseCreateParameter { Model = approvedDeploymentName };
+parameter.AddUserMessage("Explain how to validate a security patch in an authorized test environment.");
+var response = await client.ResponseCreateAsync(parameter);
+Console.WriteLine(response.GetOutputText());
+```
+
+V1 requests use `/openai/v1/responses` or `/openai/v1/chat/completions` with the Azure `api-key` header. The deployment is selected by the request body. The legacy Azure API remains available with `UseV1Api = false`.
+
+For the direct OpenAI Responses API, select Daybreak explicitly with `Access_Programs.Cyber`. Use `daybreak_red` for an approved GPT-6 Cyber or GPT-5.6 Cyber project. Daybreak Blue uses compatible general-purpose models, such as GPT-6 Sol.
+
+```csharp
+var parameter = new ResponseCreateParameter
+{
+    Model = ModelNames.Gpt_5_6_Cyber,
+    Access_Programs = new() { Cyber = "daybreak_red" },
+    Safety_Identifier = "stable-pseudonymous-user-id",
+};
+parameter.AddUserMessage("Suggest a regression test for a path traversal fix.");
+var response = await openAIClient.ResponseCreateAsync(parameter);
+```
+
+Azure uses the approved deployment and provider-specific access instructions. The Blue and Red request values above follow the direct OpenAI API contract. Enrollment, Azure subscription approval, deployment creation and approval renewal are administered by the provider and your Azure administrator. Confirm model availability and any approval expiry for your subscription before use. The text cost estimator returns `null` for these specialized model constants; use provider-specific rates for billing estimates.
+
+See [Azure OpenAI v1](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle), [Trusted Access for Cyber](https://openai.com/ja-JP/index/trusted-access-for-cyber/), [OpenAI Daybreak API](https://developers.openai.com/api/docs/guides/daybreak) and [OpenAI model pricing](https://developers.openai.com/api/docs/pricing).
+
+## GPT-6.2
+
+Use `ModelNames.Gpt_6_2_Astra` or `ModelNames.Gpt_6_2_Sol` with Responses or Chat Completions. Tool calling uses Responses. Supported reasoning levels start at `low`; choose `low` when migrating a request that used `none` or `minimal`. Omit sampling and log-probability parameters as described in the migration guide.
+
+For reusable instructions, add a developer message at the start of `Input` to make it eligible for prompt caching. Keep prior input items in order across turns to preserve reasoning context.
+
+`CalculateCost` includes standard text-token rates for both models, 30-minute and 12-hour cache writes, and long-context adjustments above 272,000 input tokens.
+
+See the [GPT-6.2 migration guide](https://developers.openai.com/api/docs/guides/latest-model), [Astra model details](https://developers.openai.com/api/docs/models/gpt-6.2-astra) and [Sol model details](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
+
 ## Current Responses API options
 
 ```csharp
 var parameter = new ResponseCreateParameter
 {
-    Model = ModelNames.Gpt_6_1_Sol,
+    Model = ModelNames.Gpt_6_2_Sol,
     Reasoning = new Reasoning { Effort = "medium", Context = "all_turns" },
     Prompt_Cache_Options = new PromptCacheOptions { Mode = "implicit", Ttl = "30m" },
 };
@@ -100,7 +183,7 @@ Set `Reasoning.Mode = "pro"` for supported models. Configuration updates apply o
 
 For explicit caching, use `Prompt_Cache_Options.Mode = "explicit"` and assign a `PromptCacheBreakpoint` to the last reusable content's `Prompt_Cache_Breakpoint`. `Prewarm = true` prepares the cache without output. Older models can use `Prompt_Cache_Retention` instead. Unset optional fields are omitted.
 
-New constants include GPT-6.1 Sol, GPT-6 Sol/Luna, GPT Image 2.5 Sunburst/Flare, GPT-Realtime 2.1/Mini, GPT-Audio 1.5, and GPT-Live 1. Constants do not imply transport support: GPT-Live sessions and the Agents API are not implemented by this update. Image 2.5 works with the existing image endpoints; their `Quality` string accepts `xhigh` or `max`.
+New constants include GPT-6.1 Sol, GPT-6 Sol/Luna, GPT Image 2.5 Sunburst/Flare, GPT-Realtime 2.1/Mini, GPT-Audio 1.5, and GPT-Live 1. For Live session creation, see the GPT-Live-1.1 section above. The Agents API requires a dedicated client. Image 2.5 works with the existing image endpoints; their `Quality` string accepts `xhigh` or `max`.
 
 `CalculateCost(model, usage)` estimates standard text-token costs in USD. Named GPT-6 models use long-context rates above 272,000 input tokens. Responses estimates include GPT-5.6/GPT-6 cache writes; Chat Completions estimates now discount cached input. GPT-5.6 Sol uses the current standard rate checked on 2026-11-07. Other existing model prices were not fully refreshed. Service tiers, regional surcharges, tools and audio/image/session charges need separate accounting. New image and Live constants return `null` from this text-token estimator. The explicit-price Responses overload accepts a fifth `cacheWritePrice` argument; the original overload retains its historical cache-write rate.
 

@@ -11,6 +11,7 @@ public class MessagesStreamResult
     public List<MessageContentBlockStart> ContentBlockStartList { get; init; } = new();
     public List<MessageContentBlockDelta> DeltaList { get; init; } = new();
     public MessageDelta? MessageDelta { get; set; }
+    public bool IsComplete => this.EventList.Any(el => string.Equals(el.EventName, "message_stop", StringComparison.OrdinalIgnoreCase));
 
     public void Process(MessageContentBlockDelta delta)
     {
@@ -72,9 +73,13 @@ public class MessagesStreamResult
             usage.Cache_Creation.Ephemeral_5m_Input_Tokens = this.Message.Usage.Cache_Creation.Ephemeral_5m_Input_Tokens;
             usage.Cache_Creation.Ephemeral_1h_Input_Tokens = this.Message.Usage.Cache_Creation.Ephemeral_1h_Input_Tokens;
             usage.Output_Tokens = this.Message.Usage.Output_Tokens;
+            usage.Speed = this.Message.Usage.Speed;
         }
         if (this.MessageDelta != null)
         {
+            usage.Input_Tokens = this.MessageDelta.Usage.Input_Tokens ?? usage.Input_Tokens;
+            usage.Cache_Creation_Input_Tokens = this.MessageDelta.Usage.Cache_Creation_Input_Tokens ?? usage.Cache_Creation_Input_Tokens;
+            usage.Cache_Read_Input_Tokens = this.MessageDelta.Usage.Cache_Read_Input_Tokens ?? usage.Cache_Read_Input_Tokens;
             usage.Output_Tokens = this.MessageDelta.Usage.Output_Tokens;
         }
         return usage;

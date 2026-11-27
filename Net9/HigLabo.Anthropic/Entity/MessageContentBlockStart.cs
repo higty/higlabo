@@ -13,4 +13,7 @@ public class MessageContentBlock
     public string? Id { get; set; }
     public string? Name { get; set; }
     public object? Input { get; set; }
+    public string? Thinking { get; set; }
+    public string? Signature { get; set; }
+    public string? Data { get; set; }
 }

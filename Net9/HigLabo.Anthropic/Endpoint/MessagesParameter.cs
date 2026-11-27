@@ -19,6 +19,10 @@ public partial class MessagesParameter : RestApiParameter, IRestApiParameter
     public List<AnthropicTool>? Tools { get; set; }
     public object? Tool_Choice { get; set; }
     public object? Thinking { get; set; }
+    public object? Output_Config { get; set; }
+    public object? Cache_Control { get; set; }
+    public string? Speed { get; set; }
+    public MessageThread? Thread { get; set; }
 
     string IRestApiParameter.GetApiPath()
     {
@@ -26,19 +30,36 @@ public partial class MessagesParameter : RestApiParameter, IRestApiParameter
     }
     public override object GetRequestBody()
     {
-        return new
+        var body = new Dictionary<string, object?>
         {
-            model = this.Model,
-            messages = this.Messages,
-            system = this.System,
-            max_tokens = this.Max_Tokens,
-            metadata= this.MetaData,
-            stop_sequences = this.Stop_Sequences,
-            stream = this.Stream,
-            tools = this.Tools,
-            tool_choice = this.Tool_Choice,
-            thinking = this.Thinking,
+            ["model"] = this.Model,
+            ["messages"] = this.Messages,
+            ["max_tokens"] = this.Max_Tokens,
         };
+
+        if (this.Thread?.Type != "continue")
+        {
+            body["system"] = this.System;
+            if (this.Tools != null) { body["tools"] = this.Tools; }
+        }
+        if (this.MetaData != null) { body["metadata"] = this.MetaData; }
+        if (this.Stop_Sequences != null) { body["stop_sequences"] = this.Stop_Sequences; }
+        if (this.Stream != null) { body["stream"] = this.Stream; }
+        if (this.Tool_Choice != null) { body["tool_choice"] = this.Tool_Choice; }
+        if (this.Thinking != null) { body["thinking"] = this.Thinking; }
+        if (this.Output_Config != null) { body["output_config"] = this.Output_Config; }
+        if (this.Cache_Control != null) { body["cache_control"] = this.Cache_Control; }
+        if (this.Speed != null) { body["speed"] = this.Speed; }
+        if (this.Thread != null)
+        {
+            var thread = new Dictionary<string, string> { ["type"] = this.Thread.Type };
+            if (this.Thread.Previous_Message_Id != null)
+            {
+                thread["previous_message_id"] = this.Thread.Previous_Message_Id;
+            }
+            body["thread"] = thread;
+        }
+        return body;
     }
 
     public void AddMessage(ChatMessageRole role, string content)
@@ -61,6 +82,15 @@ public partial class MessagesParameter : RestApiParameter, IRestApiParameter
     {
         switch (this.Model)
         {
+            case ModelNames.ClaudeFable5_2:
+            case ModelNames.ClaudeMythos5_2:
+            case ModelNames.ClaudeFable5_1:
+            case ModelNames.ClaudeMythos5_1:
+            case ModelNames.ClaudeOpus5_5:
+            case ModelNames.ClaudeSonnet5_5:
+            case ModelNames.ClaudeHaiku5_5:
+                this.Max_Tokens = 128_000;
+                break;
             case ModelNames.ClaudeOpus4_1:
             case ModelNames.ClaudeOpus4:
                 this.Max_Tokens = 32000;
@@ -79,3 +109,5 @@ public partial class MessagesParameter : RestApiParameter, IRestApiParameter
     }
 
 }
+
+public sealed record MessageThread(string Type, string? Previous_Message_Id = null);

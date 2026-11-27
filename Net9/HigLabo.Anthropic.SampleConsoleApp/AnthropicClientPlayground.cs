@@ -33,7 +33,7 @@ public class AnthropicClientPlayground
 
         var p = new MessagesParameter();
         p.Messages.Add(new ChatMessage(ChatMessageRole.User, $"How to enjoy coffee?"));
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
         var res = await cl.MessagesAsync(p);
 
@@ -52,7 +52,7 @@ public class AnthropicClientPlayground
 
         var p = new MessagesParameter();
         p.AddUserMessage("How to enjoy coffee?");
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
         var result = new MessagesStreamResult();
         await foreach (var item in cl.MessagesStreamAsync(p, result, CancellationToken.None))
@@ -71,7 +71,7 @@ public class AnthropicClientPlayground
         var cl = AnthropicClient;
 
         var result = new MessagesStreamResult();
-        await foreach (var item in cl.MessagesStreamAsync("How to enjoy coffee?", ModelNames.ClaudeSonnet4, result, CancellationToken.None))
+        await foreach (var item in cl.MessagesStreamAsync("How to enjoy coffee?", ModelNames.ClaudeSonnet5_5, result, CancellationToken.None))
         {
             Console.Write(item);
         }
@@ -87,7 +87,7 @@ public class AnthropicClientPlayground
 
         var p = new MessagesParameter();
         p.AddUserMessage("What is the weather like in Tokyo?");
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
         p.Tools = new();
         var tool = new AnthropicTool("get_weather", "Get the current weather in a given location.");
@@ -139,7 +139,7 @@ public class AnthropicClientPlayground
 
         var p = new MessagesParameter();
         p.AddUserMessage("What is the weather like in Tokyo?");
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
         p.Tools = new();
         var tool = new AnthropicTool("get_weather", "Get the current weather in a given location.");
@@ -180,7 +180,7 @@ public class AnthropicClientPlayground
         var p = new MessagesParameter();
         p.Messages.Add(new ChatMessage(ChatMessageRole.User, $"What is the current stock price of Microsoft?"));
         p.SetTools(tools);
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
         var res = await cl.MessagesAsync(p);
 
@@ -200,17 +200,13 @@ public class AnthropicClientPlayground
 
 
         var p = new MessagesParameter();
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Messages.Add(new ChatMessage(ChatMessageRole.User, $"What is the current stock price of Microsoft?"));
 
         var tools = new AnthropicTools();
         tools.Add(CreateGetTickerSymbolTool());
         p.SetTools(tools);
 
-        p.Tool_Choice = new
-        {
-            type = "any",
-        };
         p.Max_Tokens = 1024;
         p.Stream = true;
 
@@ -248,7 +244,7 @@ public class AnthropicClientPlayground
         var p = new MessagesParameter();
         p.Messages.Add(new ChatMessage(ChatMessageRole.User, $"Please list up city names in Japan at least 10."));
         p.SetTools(tools);
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
 
         var result = new MessagesStreamResult();
@@ -298,7 +294,7 @@ public class AnthropicClientPlayground
         var cl = AnthropicClient;
 
         var p = new MessagesParameter();
-        p.Model = ModelNames.ClaudeSonnet4;
+        p.Model = ModelNames.ClaudeSonnet5_5;
         p.Max_Tokens = 1024;
 
         var msg = new ChatImageMessage(ChatMessageRole.User);

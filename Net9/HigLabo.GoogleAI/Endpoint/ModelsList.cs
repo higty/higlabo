@@ -15,7 +15,8 @@ public partial class ModelsListParameter : RestApiParameter, IRestApiParameter
 
     string IRestApiParameter.GetApiPath()
     {
-        return $"models";
+        var query = GoogleAIQueryString.Create(("pageSize", this.PageSize), ("pageToken", this.PageToken));
+        return query.Length == 0 ? "models" : $"models?{query}";
     }
     public override object GetRequestBody()
     {

@@ -5,6 +5,9 @@ namespace HigLabo.GoogleAI;
 public class ContentPart
 {
     public string? Text { get; set; }
+    public bool? Thought { get; set; }
+    public string? ThoughtSignature { get; set; }
+    public SpeechMetadata? SpeechMetadata { get; set; }
     public InlineData? InlineData { get; set; }
     public FileData? FileData { get; set; }
     public VideoMetaData? VideoMetaData { get; set; }

@@ -15,6 +15,9 @@ public class MessageDelta
     }
     public class UsageObject
     {
+        public int? Input_Tokens { get; set; }
+        public int? Cache_Creation_Input_Tokens { get; set; }
+        public int? Cache_Read_Input_Tokens { get; set; }
         public int Output_Tokens { get; set; }
     }
     public string Type { get; set; } = "";

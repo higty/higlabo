@@ -22,19 +22,16 @@ public static class IContentsPropertyExtensions
     }
     public static void AddToolFunctionResponse(this IContentsProperty obj, string functionName, object? response)
     {
-        var content = new Content();
-        content.Role = ChatMessageRole.Tool;
-        content.Parts.Add(new ContentPart(new FunctionResponse
+        obj.AddToolFunctionResponse(new FunctionResponse
         {
             Name = functionName,
             Response = response,
-        }));
-        obj.Contents.Add(content);
+        });
     }
     public static void AddToolFunctionResponse(this IContentsProperty obj, FunctionResponse functionResponse)
     {
         var content = new Content();
-        content.Role = ChatMessageRole.Tool;
+        content.Role = ChatMessageRole.User;
         content.Parts.Add(new ContentPart(functionResponse));
         obj.Contents.Add(content);
     }

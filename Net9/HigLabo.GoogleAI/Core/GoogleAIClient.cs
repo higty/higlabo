@@ -1,12 +1,7 @@
 ﻿using HigLabo.Core;
-using System;
-using System.Collections.Generic;
-using System.Data.Common;
 using System.Diagnostics;
-using System.Linq;
+using System.Globalization;
 using System.Net.Http.Headers;
-using System.Reflection.Metadata;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace HigLabo.GoogleAI;
@@ -57,8 +52,8 @@ public partial class GoogleAIClient
     private HttpRequestMessage CreateRequestMessage<TParameter>(TParameter parameter)
              where TParameter : IRestApiParameter
     {
-        var p = parameter as IRestApiParameter;
-        var httpMethod = p.HttpMethod.ToUpper() switch
+        var p = parameter;
+        var httpMethod = p.HttpMethod.ToUpperInvariant() switch
         {
             "GET" => HttpMethod.Get,
             "POST" => HttpMethod.Post,
@@ -66,30 +61,30 @@ public partial class GoogleAIClient
             _ => throw SwitchStatementNotImplementException.Create(p.HttpMethod),
         };
         var apiPath = p.GetApiPath();
-        var url = $"{this.ApiUrl}{apiPath}{(apiPath.Contains('?') ? '&' : '?')}key={this.Settings.ApiKey}";
-        if (p is ModelsGenerateContentParameter p1)
+        var interactionsVersion = p switch
         {
-            if (p1.Stream)
-            {
-                url += "&alt=sse";
-            }
-        }
-        if (p is InteractionsCreateParameter p2)
+            InteractionsCreateParameter create => create.ApiVersion ?? this.Settings.InteractionsApiVersion,
+            InteractionsGetParameter get => get.ApiVersion ?? this.Settings.InteractionsApiVersion,
+            InteractionsDeleteParameter delete => delete.ApiVersion ?? this.Settings.InteractionsApiVersion,
+            InteractionsCancelParameter cancel => cancel.ApiVersion ?? this.Settings.InteractionsApiVersion,
+            _ => null,
+        };
+        var apiUrl = interactionsVersion switch
         {
-            if (p2.Stream == true)
-            {
-                url += "&alt=sse";
-            }
-        }
-        if (p is InteractionsGetParameter p3)
+            null or "v1beta" => this.ApiUrl,
+            "v1" => "https://generativelanguage.googleapis.com/v1/",
+            _ => throw new ArgumentException($"Unsupported Interactions API version: {interactionsVersion}"),
+        };
+        if (p is ModelsGenerateContentParameter { Stream: true })
         {
-            if (p3.Stream == true)
-            {
-                url += "&alt=sse";
-            }
+            apiPath += apiPath.Contains('?') ? "&alt=sse" : "?alt=sse";
         }
-        var req = new HttpRequestMessage(httpMethod, url);
-        return req;
+        var request = new HttpRequestMessage(httpMethod, apiUrl + apiPath);
+        if (!string.IsNullOrWhiteSpace(this.Settings.ApiKey))
+        {
+            request.Headers.Add("x-goog-api-key", this.Settings.ApiKey.Trim());
+        }
+        return request;
     }
     private async Task<HttpResponseMessage> SendRequestAsync(HttpRequestMessage request, HttpCompletionOption httpCompletionOption, CancellationToken cancellationToken)
     {
@@ -125,10 +120,9 @@ public partial class GoogleAIClient
         where TParameter : RestApiParameter, IRestApiParameter
         where TResponse : RestApiResponse, new()
     {
-        var p = parameter as IRestApiParameter;
         var req = this.CreateRequestMessage(parameter);
         var requestBodyText = "";
-        if (string.Equals(p.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) == false)
+        if (req.Method == HttpMethod.Post)
         {
             requestBodyText = this.JsonConverter.SerializeObject(parameter.GetRequestBody());
             req.Content = new StringContent(requestBodyText, Encoding.UTF8, new MediaTypeHeaderValue("application/json"));
@@ -137,5 +131,20 @@ public partial class GoogleAIClient
         var res = await this.SendRequestAsync(req, HttpCompletionOption.ResponseContentRead, cancellationToken);
         return await this.CreateResponse<TResponse>(parameter, req, requestBodyText, res);
     }
+}
 
+internal static class GoogleAIQueryString
+{
+    public static string Create(params (string Name, object? Value)[] values)
+    {
+        var pairs = new List<string>();
+        foreach (var (name, value) in values)
+        {
+            var text = value is bool flag ? (flag ? "true" : "false") :
+                Convert.ToString(value, CultureInfo.InvariantCulture);
+            if (string.IsNullOrEmpty(text)) { continue; }
+            pairs.Add($"{Uri.EscapeDataString(name)}={Uri.EscapeDataString(text)}");
+        }
+        return string.Join("&", pairs);
+    }
 }

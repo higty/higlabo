@@ -2,9 +2,13 @@ namespace HigLabo.OpenAI;
 
 public static class ModelNames
 {
+    public const string Gpt_6_2_Astra = "gpt-6.2-astra";
+    public const string Gpt_6_2_Sol = "gpt-6.2-sol";
     public const string Gpt_6_1_Terra = "gpt-6.1-terra";
     public const string Gpt_6_Cyber = "gpt-6-cyber";
     public const string Gpt_6_Rosalind = "gpt-6-rosalind";
+    public const string Gpt_5_6_Cyber = "gpt-5.6-cyber";
+    public const string Gpt_5_5_Cyber_Preview = "gpt-5.5-cyber-preview";
     public const string Gpt_Image_2_6_Sunburst = "gpt-image-2.6-sunburst";
     public const string Gpt_Image_2_6_Flare = "gpt-image-2.6-flare";
     public const string Gpt_6_Astra = "gpt-6-astra";
@@ -12,6 +16,7 @@ public static class ModelNames
     public const string Gpt_6_Sol = "gpt-6-sol";
     public const string Gpt_6_Luna = "gpt-6-luna";
     public const string Gpt_Live_1 = "gpt-live-1";
+    public const string Gpt_Live_1_1 = "gpt-live-1.1";
     public const string Gpt_Realtime_2_1 = "gpt-realtime-2.1";
     public const string Gpt_Realtime_2_1_Mini = "gpt-realtime-2.1-mini";
     public const string Gpt_Audio_1_5 = "gpt-audio-1.5";
@@ -127,7 +132,7 @@ public static class ModelNames
     }
     private static bool IsGpt6Model(string modelName)
     {
-        return modelName.Trim().ToLowerInvariant() is Gpt_6_Astra or Gpt_6_1_Sol or Gpt_6_1_Terra or Gpt_6_Sol or Gpt_6_Luna;
+        return modelName.Trim().ToLowerInvariant() is Gpt_6_2_Astra or Gpt_6_2_Sol or Gpt_6_Astra or Gpt_6_1_Sol or Gpt_6_1_Terra or Gpt_6_Sol or Gpt_6_Luna;
     }
     private static bool HasLongContextPricing(string modelName)
     {
@@ -151,6 +156,8 @@ public static class ModelNames
     {
         switch (modelName.Trim().ToLowerInvariant())
         {
+            case Gpt_6_2_Astra: return calculateCost(8.00m, 0.40m, 40.00m);
+            case Gpt_6_2_Sol: return calculateCost(2.00m, 0.10m, 10.00m);
             case Gpt_6_Astra: return calculateCost(10.00m, 1.00m, 50.00m);
             case Gpt_6_1_Sol: return calculateCost(2.00m, 0.10m, 10.00m);
             case Gpt_6_1_Terra: return calculateCost(1.00m, 0.05m, 5.00m);

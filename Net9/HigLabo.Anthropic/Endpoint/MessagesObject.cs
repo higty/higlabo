@@ -61,6 +61,9 @@ public class MessageText
     public string? Id { get; set; }
     public string? Name { get; set; }
     public object? Input { get; set; }
+    public string? Thinking { get; set; }
+    public string? Signature { get; set; }
+    public string? Data { get; set; }
 
     public static List<FunctionCallResult> GetFunctionCallList(IEnumerable<MessageText> content)
     {
@@ -89,6 +92,7 @@ public class MessageUsage
     public int Cache_Read_Input_Tokens { get; set; }
     public CacheCreationUsage Cache_Creation { get; set; } = new();
     public int Output_Tokens { get; set; }
+    public string? Speed { get; set; }
 
     public int GetCacheCreation5mInputTokens()
     {

@@ -49,7 +49,14 @@ public partial class OpenAIClient
             switch (this.ServiceProvider)
             {
                 case ServiceProvider.OpenAI: return "https://api.openai.com/v1";
-                case ServiceProvider.Azure: return $"{this.AzureSettings!.EndpointUrl}/openai";
+                case ServiceProvider.Azure:
+                    var endpointUrl = this.AzureSettings.EndpointUrl.TrimEnd('/');
+                    if (this.AzureSettings.UseV1Api)
+                    {
+                        return endpointUrl.EndsWith("/openai/v1", StringComparison.OrdinalIgnoreCase)
+                            ? endpointUrl : $"{endpointUrl}/openai/v1";
+                    }
+                    return $"{endpointUrl}/openai";
                 case ServiceProvider.Groq: return "https://api.groq.com/openai/v1";
                 case ServiceProvider.DeepSeek: return "https://api.deepseek.com/v1";
                 case ServiceProvider.Localhost: return this.LocalhostSettings.Url;
@@ -155,7 +162,7 @@ public partial class OpenAIClient
                 apiPath += "?" + queryString;
             }
         }
-        if (this.ServiceProvider == ServiceProvider.Azure)
+        if (this.ServiceProvider == ServiceProvider.Azure && !this.AzureSettings.UseV1Api)
         {
             if (apiPath.Contains("?"))
             {
@@ -172,7 +179,7 @@ public partial class OpenAIClient
         }
 
         var requestUrl = this.ApiUrl + apiPath;
-        if (this.ServiceProvider == ServiceProvider.Azure)
+        if (this.ServiceProvider == ServiceProvider.Azure && !this.AzureSettings.UseV1Api)
         {
             if (p is IAssistantApiParameter)
             {

@@ -6,6 +6,11 @@ public class AnthropicServerError
     public string Message { get; set; } = "";
     public string Param { get; set; } = "";
     public string Type { get; set; } = "";
+    public AnthropicServerErrorDetails? Details { get; set; }
+}
+public class AnthropicServerErrorDetails
+{
+    public string? Error_Code { get; set; }
 }
 public class AnthropicServerErrorResponse
 {

@@ -17,6 +17,8 @@ public class GenerationConfiguration
     public string? ResponseMimeType { get; set; }
     [JsonConverter(typeof(PreserveCaseJsonConverter))]
     public object? ResponseSchema { get; set; }
+    [JsonConverter(typeof(PreserveCaseJsonConverter))]
+    public object? ResponseJsonSchema { get; set; }
     public int? Seed { get; set; }
     public bool? ResponseLogprobs { get; set; }
     public int? Logprobs { get; set; }
@@ -25,4 +27,11 @@ public class GenerationConfiguration
     public List<string>? ResponseModalities { get; set; }
     public SpeechConfiguration? SpeechConfig { get; set; }
     public ThinkingConfiguration? ThinkingConfig { get; set; }
+    public ImageConfiguration? ImageConfig { get; set; }
+}
+
+public class ImageConfiguration
+{
+    public string? AspectRatio { get; set; }
+    public string? ImageSize { get; set; }
 }

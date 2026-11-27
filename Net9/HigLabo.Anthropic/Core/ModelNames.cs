@@ -2,6 +2,13 @@ namespace HigLabo.Anthropic;
 
 public static class ModelNames
 {
+    public const string ClaudeFable5_2 = "claude-fable-5-2";
+    public const string ClaudeMythos5_2 = "claude-mythos-5-2";
+    public const string ClaudeFable5_1 = "claude-fable-5-1";
+    public const string ClaudeMythos5_1 = "claude-mythos-5-1";
+    public const string ClaudeOpus5_5 = "claude-opus-5-5";
+    public const string ClaudeSonnet5_5 = "claude-sonnet-5-5";
+    public const string ClaudeHaiku5_5 = "claude-haiku-5-5";
     public const string ClaudeFable5 = "claude-fable-5";
     public const string ClaudeMythos5 = "claude-mythos-5";
     public const string ClaudeOpus5 = "claude-opus-5";
@@ -22,13 +29,28 @@ public static class ModelNames
 
     public static decimal? CalculateCost(string modelName, MessageUsage usage)
     {
+        var fast = string.Equals(usage.Speed, "fast", StringComparison.OrdinalIgnoreCase);
         switch (modelName.Trim().ToLowerInvariant())
         {
+            case ClaudeFable5_2:
+            case ClaudeMythos5_2:
+                return CalculateCost(usage, 8.00m, 10.00m, 16.00m, 0.20m, 40.00m) * (fast ? 2m : 1m);
+            case ClaudeFable5_1:
+            case ClaudeMythos5_1:
+                return CalculateCost(usage, 10.00m, 12.50m, 20.00m, 0.25m, 50.00m);
+            case ClaudeOpus5_5:
+                return CalculateCost(usage, 4.00m, 5.00m, 8.00m, 0.20m, 20.00m) * (fast ? 2m : 1m);
+            case ClaudeSonnet5_5:
+                return CalculateCost(usage, 2.00m, 2.50m, 4.00m, 0.10m, 10.00m);
+            case ClaudeHaiku5_5:
+                var longPrompt = usage.GetTotalInputTokens() > 100_000;
+                return CalculateCost(usage, 0.10m, 0.125m, 0.20m, 0.01m, 0.50m) * (longPrompt ? 5m : 1m);
             case ClaudeFable5:
             case ClaudeMythos5:
                 return CalculateCost(usage, 10.00m, 12.50m, 20.00m, 1.00m, 50.00m);
             case ClaudeOpus5:
             case ClaudeOpus4_8:
+                return CalculateCost(usage, 5.00m, 6.25m, 10.00m, 0.50m, 25.00m) * (fast ? 2m : 1m);
             case ClaudeOpus4_7:
             case ClaudeOpus4_6:
             case ClaudeOpus4_5:

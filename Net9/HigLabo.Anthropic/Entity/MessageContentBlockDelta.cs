@@ -21,6 +21,7 @@ public class MessageContentBlockDeltaText
     public string Text { get; set; } = "";
     public string Partial_Json { get; set; } = "";
     public string Thinking { get; set; } = "";
+    public string? Signature { get; set; }
 
     public override string ToString()
     {

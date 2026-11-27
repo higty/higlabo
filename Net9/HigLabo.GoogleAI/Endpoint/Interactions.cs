@@ -1,6 +1,8 @@
 using HigLabo.Core;
+using HigLabo.Newtonsoft;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace HigLabo.GoogleAI;
@@ -15,6 +17,7 @@ public partial class InteractionsCreateParameter : RestApiParameter, IRestApiPar
     public string? SystemInstruction { get; set; }
     public List<InteractionTool>? Tools { get; set; }
     public object? ResponseFormat { get; set; }
+    /// <summary>For legacy structured output requests. Prefer a text format in ResponseFormat.</summary>
     public string? ResponseMimeType { get; set; }
     public bool? Stream { get; set; }
     public bool? Store { get; set; }
@@ -23,7 +26,10 @@ public partial class InteractionsCreateParameter : RestApiParameter, IRestApiPar
     public object? AgentConfig { get; set; }
     public object? Environment { get; set; }
     public string? PreviousInteractionId { get; set; }
+    /// <summary>For legacy modality lists. Prefer a format per modality in ResponseFormat.</summary>
     public object? ResponseModalities { get; set; }
+    public string? ContinuationToken { get; set; }
+    public string? ApiVersion { get; set; }
     public string? ServiceTier { get; set; }
     public InteractionsWebhookConfig? WebhookConfig { get; set; }
 
@@ -40,8 +46,7 @@ public partial class InteractionsCreateParameter : RestApiParameter, IRestApiPar
             input = this.Input,
             system_instruction = this.SystemInstruction,
             tools = this.Tools,
-            response_format = this.ResponseFormat,
-            response_mime_type = this.ResponseMimeType,
+            response_format = this.GetResponseFormat(),
             stream = this.Stream,
             store = this.Store,
             background = this.Background,
@@ -49,11 +54,49 @@ public partial class InteractionsCreateParameter : RestApiParameter, IRestApiPar
             agent_config = this.AgentConfig,
             environment = this.Environment,
             previous_interaction_id = this.PreviousInteractionId,
-            response_modalities = this.ResponseModalities,
+            continuation_token = this.ContinuationToken,
             service_tier = this.ServiceTier,
             webhook_config = this.WebhookConfig,
         };
     }
+    private object? GetResponseFormat()
+    {
+        if (this.ResponseMimeType == null && (this.ResponseFormat != null || this.ResponseModalities == null))
+        {
+            return this.ResponseFormat;
+        }
+
+        var textFormat = new InteractionTextResponseFormat
+        {
+            MimeType = this.ResponseMimeType,
+            Schema = this.ResponseFormat,
+        };
+        if (this.ResponseModalities == null)
+        {
+            return textFormat;
+        }
+
+        var modalities = JArray.FromObject(this.ResponseModalities);
+        var formats = new List<object>();
+        foreach (var modality in modalities.Values<string>())
+        {
+            var type = modality?.ToLowerInvariant();
+            if (type == "text")
+            {
+                formats.Add(textFormat);
+            }
+            else if (type is "image" or "audio" or "video")
+            {
+                formats.Add(new { type });
+            }
+            else
+            {
+                throw new ArgumentException($"Unsupported response modality: {modality}", nameof(this.ResponseModalities));
+            }
+        }
+        return formats;
+    }
+
     public void SetInput(string text)
     {
         this.Input = text;
@@ -66,6 +109,21 @@ public partial class InteractionsCreateParameter : RestApiParameter, IRestApiPar
     {
         this.Input = steps.ToList();
     }
+
+    internal InteractionsCreateParameter WithStream(bool stream)
+    {
+        var parameter = (InteractionsCreateParameter)this.MemberwiseClone();
+        parameter.Stream = stream;
+        return parameter;
+    }
+}
+public class InteractionTextResponseFormat
+{
+    public string Type => "text";
+    [JsonProperty("mime_type")]
+    public string? MimeType { get; set; }
+    [JsonConverter(typeof(PreserveCaseJsonConverter))]
+    public object? Schema { get; set; }
 }
 public partial class InteractionsGetParameter : RestApiParameter, IRestApiParameter
 {
@@ -79,12 +137,18 @@ public partial class InteractionsGetParameter : RestApiParameter, IRestApiParame
 
     string IRestApiParameter.GetApiPath()
     {
-        var query = InteractionsQueryString.Create(
+        var query = GoogleAIQueryString.Create(
             ("stream", this.Stream),
             ("last_event_id", this.LastEventId),
-            ("include_input", this.IncludeInput),
-            ("api_version", this.ApiVersion));
-        return query.IsNullOrEmpty() ? $"interactions/{this.Id}" : $"interactions/{this.Id}?{query}";
+            ("include_input", this.IncludeInput));
+        var path = $"interactions/{Uri.EscapeDataString(this.Id)}";
+        return query.Length == 0 ? path : $"{path}?{query}";
+    }
+    internal InteractionsGetParameter WithStream(bool stream)
+    {
+        var parameter = (InteractionsGetParameter)this.MemberwiseClone();
+        parameter.Stream = stream;
+        return parameter;
     }
     public override object GetRequestBody()
     {
@@ -100,8 +164,7 @@ public partial class InteractionsDeleteParameter : RestApiParameter, IRestApiPar
 
     string IRestApiParameter.GetApiPath()
     {
-        var query = InteractionsQueryString.Create(("api_version", this.ApiVersion));
-        return query.IsNullOrEmpty() ? $"interactions/{this.Id}" : $"interactions/{this.Id}?{query}";
+        return $"interactions/{Uri.EscapeDataString(this.Id)}";
     }
     public override object GetRequestBody()
     {
@@ -117,8 +180,7 @@ public partial class InteractionsCancelParameter : RestApiParameter, IRestApiPar
 
     string IRestApiParameter.GetApiPath()
     {
-        var query = InteractionsQueryString.Create(("api_version", this.ApiVersion));
-        return query.IsNullOrEmpty() ? $"interactions/{this.Id}/cancel" : $"interactions/{this.Id}/cancel?{query}";
+        return $"interactions/{Uri.EscapeDataString(this.Id)}/cancel";
     }
     public override object GetRequestBody()
     {
@@ -150,6 +212,8 @@ public class InteractionObject : RestApiResponse
     public InteractionUsage Usage { get; set; } = new();
     [JsonProperty("previous_interaction_id")]
     public string PreviousInteractionId { get; set; } = "";
+    [JsonProperty("continuation_token")]
+    public string? ContinuationToken { get; set; }
 
     public string GetOutputText()
     {
@@ -175,34 +239,62 @@ public class InteractionObject : RestApiResponse
 public class InteractionStep
 {
     public string Type { get; set; } = "";
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Id { get; set; } = "";
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Name { get; set; } = "";
-    [JsonProperty("call_id")]
+    [DefaultValue("")]
+    [JsonProperty("call_id", DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string CallId { get; set; } = "";
     public List<InteractionContent> Content { get; init; } = new();
     public List<InteractionContent> Summary { get; init; } = new();
+
+    public bool ShouldSerializeContent() => this.Content.Count != 0;
+    public bool ShouldSerializeSummary() => this.Summary.Count != 0;
     public JToken? Arguments { get; set; }
     public JToken? Result { get; set; }
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Signature { get; set; } = "";
+    [JsonProperty("is_error")]
+    public bool? IsError { get; set; }
+    [JsonExtensionData]
+    private IDictionary<string, JToken>? AdditionalFields { get; set; }
 }
 public class InteractionContent
 {
     public string Type { get; set; } = "";
     public string Text { get; set; } = "";
-    [JsonProperty("mime_type")]
+    public bool ShouldSerializeText() => this.Type == "text" || this.Text.Length != 0;
+    [DefaultValue("")]
+    [JsonProperty("mime_type", DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string MimeType { get; set; } = "";
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Url { get; set; } = "";
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Uri { get; set; } = "";
-    [JsonProperty("file_uri")]
+    [DefaultValue("")]
+    [JsonProperty("file_uri", DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string FileUri { get; set; } = "";
-    [JsonProperty("file_name")]
+    [DefaultValue("")]
+    [JsonProperty("file_name", DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string FileName { get; set; } = "";
+    [DefaultValue("")]
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string Name { get; set; } = "";
-    [JsonProperty("call_id")]
+    [DefaultValue("")]
+    [JsonProperty("call_id", DefaultValueHandling = DefaultValueHandling.Ignore)]
     public string CallId { get; set; } = "";
     public JToken? Data { get; set; }
     public JToken? Arguments { get; set; }
     public JToken? Result { get; set; }
+    public JArray? Annotations { get; set; }
+    [JsonExtensionData]
+    private IDictionary<string, JToken>? AdditionalFields { get; set; }
 
     public InteractionContent() { }
     public InteractionContent(string text)
@@ -221,6 +313,8 @@ public class InteractionUsage
     public int TotalCachedTokens { get; set; }
     [JsonProperty("total_input_tokens")]
     public int TotalInputTokens { get; set; }
+    [JsonProperty("initial_input_tokens")]
+    public int InitialInputTokens { get; set; }
     [JsonProperty("total_output_tokens")]
     public int TotalOutputTokens { get; set; }
     [JsonProperty("total_thought_tokens")]
@@ -238,6 +332,8 @@ public class InteractionModalityTokenCount
 public class InteractionsWebhookConfig
 {
     public List<string> Uris { get; init; } = new();
+    [JsonProperty("user_metadata")]
+    [JsonConverter(typeof(PreserveCaseJsonConverter))]
     public object? UserMetadata { get; set; }
 }
 public class InteractionStreamResult
@@ -247,14 +343,36 @@ public class InteractionStreamResult
     public List<InteractionStreamEvent> StepStartList { get; init; } = new();
     public List<InteractionStreamEvent> StepDeltaList { get; init; } = new();
     public List<InteractionStreamEvent> StepStopList { get; init; } = new();
+    public string? LastEventId { get; private set; }
+    public string? ContinuationToken { get; private set; }
+    public string? Status { get; private set; }
+    private InteractionUsage? _Usage;
 
     public void Process(InteractionStreamEvent streamEvent)
     {
         this.EventList.Add(streamEvent);
+        if (!string.IsNullOrEmpty(streamEvent.EventId))
+        {
+            this.LastEventId = streamEvent.EventId;
+        }
         if (streamEvent.Interaction != null)
         {
             this.Interaction = streamEvent.Interaction;
         }
+        var token = streamEvent.ContinuationToken ?? streamEvent.Interaction?.ContinuationToken;
+        if (token != null)
+        {
+            this.ContinuationToken = token;
+        }
+        var status = streamEvent.EventType == "interaction.status_update"
+            ? streamEvent.Status
+            : streamEvent.Interaction?.Status;
+        if (!string.IsNullOrEmpty(status))
+        {
+            this.Status = status;
+        }
+        var usage = streamEvent.Interaction?.Usage;
+        this._Usage = streamEvent.Usage ?? (usage?.TotalTokens > 0 ? usage : this._Usage);
         switch (streamEvent.EventType)
         {
             case "step.start":
@@ -282,7 +400,7 @@ public class InteractionStreamResult
     }
     public InteractionUsage? GetUsageResult()
     {
-        return this.Interaction?.Usage;
+        return this._Usage ?? this.Interaction?.Usage;
     }
     public List<InteractionStreamEvent> GetFunctionCallList()
     {
@@ -301,6 +419,10 @@ public class InteractionStreamEvent
     public string InteractionId { get; set; } = "";
     [JsonProperty("status")]
     public string Status { get; set; } = "";
+    [JsonProperty("continuation_token")]
+    public string? ContinuationToken { get; set; }
+    [JsonProperty("usage")]
+    public InteractionUsage? Usage { get; set; }
     [JsonProperty("error")]
     public InteractionStreamError? Error { get; set; }
     [JsonProperty("index")]
@@ -333,22 +455,6 @@ public class InteractionStreamError
     public string Code { get; set; } = "";
     public string Message { get; set; } = "";
 }
-internal static class InteractionsQueryString
-{
-    public static string Create(params (string Name, object? Value)[] values)
-    {
-        var l = new List<string>();
-        foreach (var item in values)
-        {
-            if (item.Value == null) { continue; }
-            var value = item.Value is bool b ? b.ToString().ToLowerInvariant() : item.Value.ToString();
-            if (value.IsNullOrEmpty()) { continue; }
-            l.Add($"{Uri.EscapeDataString(item.Name)}={Uri.EscapeDataString(value!)}");
-        }
-        return String.Join("&", l);
-    }
-}
-
 public partial class GoogleAIClient
 {
     public async ValueTask<InteractionsCreateResponse> InteractionsCreateAsync(InteractionsCreateParameter parameter)
@@ -357,7 +463,8 @@ public partial class GoogleAIClient
     }
     public async ValueTask<InteractionsCreateResponse> InteractionsCreateAsync(InteractionsCreateParameter parameter, CancellationToken cancellationToken)
     {
-        return await this.SendJsonAsync<InteractionsCreateParameter, InteractionsCreateResponse>(parameter, cancellationToken);
+        return await this.SendJsonAsync<InteractionsCreateParameter, InteractionsCreateResponse>(
+            parameter.Stream == true ? parameter.WithStream(false) : parameter, cancellationToken);
     }
     public async ValueTask<InteractionsGetResponse> InteractionsGetAsync(InteractionsGetParameter parameter)
     {
@@ -365,7 +472,8 @@ public partial class GoogleAIClient
     }
     public async ValueTask<InteractionsGetResponse> InteractionsGetAsync(InteractionsGetParameter parameter, CancellationToken cancellationToken)
     {
-        return await this.SendJsonAsync<InteractionsGetParameter, InteractionsGetResponse>(parameter, cancellationToken);
+        return await this.SendJsonAsync<InteractionsGetParameter, InteractionsGetResponse>(
+            parameter.Stream == true ? parameter.WithStream(false) : parameter, cancellationToken);
     }
     public async ValueTask<InteractionsDeleteResponse> InteractionsDeleteAsync(InteractionsDeleteParameter parameter)
     {
@@ -413,16 +521,14 @@ public partial class GoogleAIClient
     }
     public async IAsyncEnumerable<InteractionStreamEvent> GetInteractionStreamEventAsync(InteractionsCreateParameter parameter, InteractionStreamResult? result, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        parameter.Stream = true;
-        await foreach (var item in this.GetInteractionStreamEventAsync<InteractionsCreateParameter>(parameter, result, cancellationToken))
+        await foreach (var item in this.GetInteractionStreamEventAsync<InteractionsCreateParameter>(parameter.WithStream(true), result, cancellationToken))
         {
             yield return item;
         }
     }
     public async IAsyncEnumerable<InteractionStreamEvent> GetInteractionStreamEventAsync(InteractionsGetParameter parameter, InteractionStreamResult? result, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        parameter.Stream = true;
-        await foreach (var item in this.GetInteractionStreamEventAsync<InteractionsGetParameter>(parameter, result, cancellationToken))
+        await foreach (var item in this.GetInteractionStreamEventAsync<InteractionsGetParameter>(parameter.WithStream(true), result, cancellationToken))
         {
             yield return item;
         }
@@ -443,10 +549,12 @@ public partial class GoogleAIClient
                 if (string.Equals(text, "[DONE]", StringComparison.OrdinalIgnoreCase)) { continue; }
 
                 var streamEvent = this.JsonConverter.DeserializeObject<InteractionStreamEvent>(text);
+                if (streamEvent == null) { continue; }
                 if (streamEvent.EventType.IsNullOrEmpty())
                 {
                     streamEvent.EventType = eventName;
                 }
+                eventName = "";
                 result?.Process(streamEvent);
                 yield return streamEvent;
             }
@@ -454,7 +562,6 @@ public partial class GoogleAIClient
     }
     public async IAsyncEnumerable<string> GetStreamAsync(InteractionsCreateParameter parameter, InteractionStreamResult? result, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        parameter.Stream = true;
         await foreach (var streamEvent in this.GetInteractionStreamEventAsync(parameter, result, cancellationToken))
         {
             if (string.Equals(streamEvent.EventType, "step.delta", StringComparison.OrdinalIgnoreCase) &&
@@ -466,7 +573,6 @@ public partial class GoogleAIClient
     }
     public async IAsyncEnumerable<string> GetStreamAsync(InteractionsGetParameter parameter, InteractionStreamResult? result, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        parameter.Stream = true;
         await foreach (var streamEvent in this.GetInteractionStreamEventAsync(parameter, result, cancellationToken))
         {
             if (string.Equals(streamEvent.EventType, "step.delta", StringComparison.OrdinalIgnoreCase) &&

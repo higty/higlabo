@@ -46,15 +46,39 @@ public class OpenAIPlayground
         OpenAIClient = new OpenAIClient(new DeepSeekSettings(apiKey));
     }
 
+    private async ValueTask<LiveSessionCreateResponse> LiveSessionCreate(string sdpOffer)
+    {
+        var p = new LiveSessionCreateParameter();
+        p.Session.Model = ModelNames.Gpt_Live_1_1;
+        p.Session.Instructions = "Speak Japanese. Ask the backend to help with questions that require current information.";
+        p.Session.Audio = new() { Output = new() { Voice = "marin" } };
+        p.Session.Delegation = new()
+        {
+            Type = "responses",
+            Responses = new()
+            {
+                Model = ModelNames.Gpt_6_Luna,
+                Instructions = "Search for current information when needed and return a brief answer for a spoken conversation.",
+                Tools = new() { new WebSearchTool() },
+            },
+        };
+        p.Transport.Sdp = sdpOffer;
+
+        // Return the session ID and SDP answer to the WebRTC peer.
+        return await OpenAIClient.LiveSessionCreateAsync(p, CancellationToken.None);
+    }
+
+    // For new speech generation workflows, use gpt-realtime-2.1-mini via the Realtime API.
     private async ValueTask AudioFileDownload()
     {
         var cl = OpenAIClient;
 
-        var res = await cl.AudioSpeechAsync("Stay Hungry. Stay Foolish. Thank you all very much.", "tts-1", "alloy");
+        var res = await cl.AudioSpeechAsync("Stay Hungry. Stay Foolish. Thank you all very much.", ModelNames.Gpt_4o_Mini_Tts, "alloy");
         var filePath = Path.Combine(Environment.CurrentDirectory, "Generated", $"Audio_{DateTime.Now.ToString("yyyyMMdd_HHmmss")}.mp3");
         File.WriteAllBytes(filePath, res.Stream!.ToByteArray());
         Console.WriteLine($"{DateTimeOffset.Now.ChangeTimeZone(9).ToString()} File is created to " + filePath);
     }
+    // The Audio Translations endpoint uses whisper-1. Its replacement uses the Realtime API.
     private async ValueTask AudioTranslations()
     {
         var cl = OpenAIClient;
@@ -85,8 +109,8 @@ public class OpenAIPlayground
 
         var p = new AudioTranscriptionsParameter();
         p.File.SetFile("GoodMorningItFineDayToday.mp3", new MemoryStream(File.ReadAllBytes("C:\\Data\\Dev\\GoodMorningItFineDayToday.mp3")));
-        p.Model = "whisper-1";
-        
+        p.Model = "gpt-transcribe";
+
         var res = await cl.AudioTranscriptionsAsync(p);
         Console.WriteLine(res.GetResponseBodyText());
     }
@@ -95,7 +119,7 @@ public class OpenAIPlayground
     {
         var cl = OpenAIClient;
         var res = await cl.EmbeddingsAsync("Crafting prompts\r\nWe generally recommend taking the set of instructions and prompts that you found worked best for the model prior to fine-tuning, and including them in every training example. This should let you reach the best and most general results, especially if you have relatively few (e.g. under a hundred) training examples.\r\n\r\nIf you would like to shorten the instructions or prompts that are repeated in every example to save costs, keep in mind that the model will likely behave as if those instructions were included, and it may be hard to get the model to ignore those \"baked-in\" instructions at inference time.\r\n\r\nIt may take more training examples to arrive at good results, as the model has to learn entirely through demonstration and without guided instructions."
-            , "text-embedding-ada-002");
+            , ModelNames.Text_Embedding_3_Small);
         foreach (var item in res.Data)
         {
             var embeddings = item.Embedding;
@@ -115,7 +139,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => "gpt-5",
+            _ => ModelNames.Gpt_6_1_Terra,
         };
         var res = await cl.ChatCompletionCreateAsync(p);
         foreach (var choice in res.Choices)
@@ -149,7 +173,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => "gpt-5",
+            _ => ModelNames.Gpt_6_1_Terra,
         };
         var result = new ChatCompletionStreamResult();
         await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", model, result, CancellationToken.None))
@@ -172,7 +196,7 @@ public class OpenAIPlayground
 
         var p = new ChatCompletionCreateParameter();
         p.AddUserMessage($"How to enjoy coffee");
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_1_Terra;
         if (cl.ServiceProvider == ServiceProvider.OpenAI)
         {
             p.Stream_Options = new
@@ -208,7 +232,8 @@ public class OpenAIPlayground
         vMessage.AddTextContent("Please describe this image.");
         vMessage.AddImageFile(Path.Combine(Environment.CurrentDirectory, "Image", "Pond.jpg"));
         p.Messages.Add(vMessage);
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_1_Terra;
+        p.Reasoning_Effort = "none";
         p.Max_Completion_Tokens = 300;
         p.Stream = true;
 
@@ -229,7 +254,7 @@ public class OpenAIPlayground
         p.Model = cl.ServiceProvider switch
         {
             ServiceProvider.Groq => "llama3-70b-8192",
-            _ => "gpt-5",
+            _ => ModelNames.Gpt_6_1_Terra,
         };
 
         //Use anonymous object to define json schema.
@@ -305,7 +330,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => "o3-mini",
+            _ => ModelNames.Gpt_6_1_Terra,
         };
         p.Reasoning_Effort = "medium";
         var res = await cl.ChatCompletionCreateAsync(p);
@@ -338,7 +363,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage("How to enjoy coffee?");
         var res = await cl.ResponseCreateAsync(p, CancellationToken.None);
         foreach (var output in res.Output)
@@ -356,12 +381,24 @@ public class OpenAIPlayground
 
         Console.WriteLine("■DONE");
     }
+    private async ValueTask ResponseCreateAzureTrustedAccess(string apiKey, string endpointUrl, string deploymentName)
+    {
+        var settings = new AzureSettings(apiKey, endpointUrl, deploymentName) { UseV1Api = true };
+        var cl = new OpenAIClient(settings);
+        var p = new ResponseCreateParameter();
+        p.Model = deploymentName;
+        p.AddUserMessage("Explain how to validate a security patch in an authorized test environment.");
+
+        var res = await cl.ResponseCreateAsync(p, CancellationToken.None);
+        Console.WriteLine(res.GetOutputText());
+    }
     private async ValueTask ResponseCreateFunctionCalling()
     {
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-4.1-mini";
+        p.Model = ModelNames.Gpt_6_Luna;
+        p.Reasoning = new() { Effort = "none" };
         p.AddUserMessage("I want to know the whether of Tokyo and longitude and latitude.");
 
         p.Parallel_Tool_Calls = true;
@@ -405,7 +442,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-4.1-mini";
+        p.Model = ModelNames.Gpt_6_Luna;
+        p.Reasoning = new() { Effort = "none" };
         p.AddUserMessage("I want to know the whether of Tokyo and longitude and latitude. And I want to know the good spot to visit in Japan.");
 
         p.Parallel_Tool_Calls = true;
@@ -459,7 +497,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-4.1-mini";
+        p.Model = ModelNames.Gpt_6_Luna;
+        p.Reasoning = new() { Effort = "none" };
         p.AddUserMessage("How to enjoy coffee near by Shibuya station? Please search shop list from web.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool());
@@ -484,7 +523,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5.4";
+        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool()
@@ -528,7 +568,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5.4";
+        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool()
@@ -571,7 +612,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5.4";
+        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool()
@@ -622,7 +664,7 @@ public class OpenAIPlayground
         var location = "Newyork";
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage($"How to enjoy coffee near by {location}? Please search shop list from web.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool());
@@ -653,7 +695,7 @@ public class OpenAIPlayground
         var location = "Newyork";
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage($"How to enjoy coffee near by {location}? Please search shop list from web.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool());
@@ -692,14 +734,14 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage("Please change this image to anime-inspired look style and generate new image.");
         //p.Input![0].AddImage("image/png", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Hakuun.png")));
-        //p.Input![0].AddImage("image/png", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "DragonEye.jpg")));
-        p.Input![0].AddImage("image/png", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Yari.jpg")));
-        //p.Input![0].AddImage("image/png", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Tsurugi.jpg")));
+        //p.Input![0].AddImage("image/jpeg", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "DragonEye.jpg")));
+        p.Input![0].AddImage("image/jpeg", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Yari.jpg")));
+        //p.Input![0].AddImage("image/jpeg", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "Image", "Mt_Tsurugi.jpg")));
         p.Tools = [];
-        p.Tools.Add(new Tool("image_generation"));
+        p.Tools.Add(new ImageGenerationTool { Model = ModelNames.Gpt_Image_2_6_Sunburst });
 
         Console.WriteLine("Generateing...");
         var res = await cl.ResponseCreateAsync(p, CancellationToken.None);
@@ -720,10 +762,7 @@ public class OpenAIPlayground
                     Console.WriteLine(output.Revised_Prompt);
                     var imageData = Convert.FromBase64String(output.Result);
                     var folderPath = Path.Combine(Environment.CurrentDirectory, "Generated");
-                    if (Directory.Exists(folderPath))
-                    {
-                        Directory.CreateDirectory(folderPath);
-                    }
+                    Directory.CreateDirectory(folderPath);
                     var filePath = Path.Combine(Environment.CurrentDirectory, "Generated", $"Image_{DateTime.Now.ToString("yyyyMMdd_HHmmss")}.png");
                     File.WriteAllBytes(filePath, imageData);
                     Console.WriteLine("File is saved to");
@@ -741,11 +780,11 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage("Please change this image to anime-inspired look style and generate new image.");
         p.Input![0].AddImage("https://static.tinybetter.com/public-data/drone-image/PXL_20231018_073935194.jpg");
         p.Tools = [];
-        p.Tools.Add(new Tool("image_generation"));
+        p.Tools.Add(new ImageGenerationTool { Model = ModelNames.Gpt_Image_2_6_Sunburst });
 
         Console.WriteLine("Generateing...");
         var result = new ResponseStreamResult();
@@ -808,7 +847,7 @@ public class OpenAIPlayground
         var storeId = await GetVectorStoreId();
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage("I want to know about 1-bit transformers.");
         p.Tools = [];
         p.Tools.Add(new FileSearchTool()
@@ -839,9 +878,9 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage("Please explain about this pdf file.");
-        p.Input![0].AddImage("image/jpeg", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "File", "AI_Forecast.pdf")));
+        p.Input![0].AddFile("AI_Forecast.pdf", "application/pdf", File.ReadAllBytes(Path.Combine(Environment.CurrentDirectory, "File", "AI_Forecast.pdf")));
 
         var result = new ResponseStreamResult();
         await foreach (string text in cl.ResponseCreateStreamAsync(p, result, CancellationToken.None))
@@ -876,7 +915,7 @@ public class OpenAIPlayground
         }
         {
             var p = new ResponseCreateParameter();
-            p.Model = "gpt-5";
+            p.Model = ModelNames.Gpt_6_2_Sol;
             p.AddUserMessage("Please explain about this pdf file.");
             p.Input![0].AddFile(fileId);
 
@@ -904,11 +943,12 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "o3-deep-research";
+        p.Model = ModelNames.Gpt_6_2_Sol;
+        p.Reasoning = new() { Effort = "high" };
         p.AddUserMessage($"まずはWEBを検索しAIに関するニュースを集めてください。その後、それらのニュースをニュースキャスターが読むような原稿を作成してください。原稿は読み上げ時間が3分くらいのモノにしてください。");
         p.Stream = true;
         p.Tools = [];
-        p.Tools.Add(new Tool("web_search_preview"));
+        p.Tools.Add(new WebSearchTool());
         var result = new ResponseStreamResult();
         await foreach (var item in cl.GetResponseStreamEventAsync(p, result, CancellationToken.None))
         {
@@ -939,12 +979,12 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "o4-mini";
+        p.Model = ModelNames.Gpt_6_1_Terra;
         //p.Instructions = "You are a personal math tutor. When asked a math question, run code to answer the question.";
         p.AddUserMessage($"Write a bash script that takes a matrix represented as a string with \r\nformat '[1,2],[3,4],[5,6]' and prints the transpose in the same format.");
         p.Reasoning = new();
         p.Reasoning.Effort = "high";
-        p.Reasoning.Summary = "detailed";
+        p.Reasoning.Summary = "auto";
         var result = new ResponseStreamResult();
 
         var mode = "";
@@ -1013,7 +1053,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage($"Please tell me about the architecture of this repository. https://github.com/openai/codex");
         p.Tools = [];
         p.Tools.Add(new McpCallTool()
@@ -1043,7 +1083,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.AddUserMessage($"Please tell me about the architecture of this repository. https://github.com/openai/codex");
         p.Tools = [];
         p.Tools.Add(new McpCallTool()
@@ -1180,7 +1220,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = "gpt-5";
+        p.Model = ModelNames.Gpt_6_2_Sol;
         p.Prompt = new
         {
             id = "pmpt_694b4775b7648195bece0747fe6fc32200a14ac5421379d9",
@@ -1205,7 +1245,7 @@ public class OpenAIPlayground
             }
         }
         var p1 = new ResponseCreateParameter();
-        p1.Model = "gpt-5";
+        p1.Model = ModelNames.Gpt_6_2_Sol;
         p1.Previous_Response_Id = res.Id;
         p1.AddUserMessage("2025-12-15、Higty、オンライン、1件");
         var result = new ResponseStreamResult();
@@ -1343,7 +1383,7 @@ public class OpenAIPlayground
 
         var p = new ImagesGenerationsParameter();
         p.Prompt = "A photorealistic image of a beautiful landscape under a blue sky. The scene features a wide, lush green field, with the sun shining brightly and casting soft shadows. The sky is a clear, deep blue with a few fluffy white clouds scattered around. The field is vibrant and green, giving a sense of calm and tranquility. The image should have a high-resolution, 4K-like quality, capturing the details of the grass, the texture of the clouds, and the vividness of the blue sky.";
-        p.Model = "gpt-image-1.5";
+        p.Model = ModelNames.Gpt_Image_2_6_Flare;
         p.Quality = "medium";
 
         Console.WriteLine($"{DateTimeOffset.Now.ChangeTimeZone(9).ToString()} Image generation started");
@@ -1366,7 +1406,7 @@ public class OpenAIPlayground
         //p.Prompt = "A cinematic storyboard key frame of a mountain-top scene, using one of the following camera compositions only: Bird’s-eye view from above, Low-angle shot looking up at the climbers, Silhouette shot against the rising sun, Wide zoom-out shot showing the vast landscape, or Side lighting composition with warm sunlight rays. Each image should depict only one composition per frame and look like a cinematic anime storyboard with dramatic lighting and strong mood.";
         //p.Prompt = "A cinematic storyboard key frame capturing the moment of reaching the mountain peak, expressing one single emotion per image: Serenity and accomplishment, Joy and celebration, Solitude and reflection, Prayer and hope, or Bittersweet farewell. Use light direction, camera framing, and color tone to visually convey the emotion in anime keyframe style.";
         //p.Prompt = "A cinematic storyboard key frame showing the same mountain summit at a specific time of day — choose one per image: Before dawn (deep blue calm), Sunrise (golden light breaking through clouds), Afternoon (clear, bright atmosphere), Sunset (warm, glowing horizon), or Night (starry sky and tranquil mood). Each image should represent a single scene and resemble an anime movie keyframe with cinematic lighting transitions.";
-        p.Model = "gpt-image-1";
+        p.Model = ModelNames.Gpt_Image_2_6_Sunburst;
         p.Quality = "medium";
         p.N = 4;
 
@@ -1391,7 +1431,7 @@ public class OpenAIPlayground
         //p.Prompt = "A cinematic storyboard key frame of a mountain-top scene, using one of the following camera compositions only: Bird’s-eye view from above, Low-angle shot looking up at the climbers, Silhouette shot against the rising sun, Wide zoom-out shot showing the vast landscape, or Side lighting composition with warm sunlight rays. Each image should depict only one composition per frame and look like a cinematic anime storyboard with dramatic lighting and strong mood.";
         //p.Prompt = "A cinematic storyboard key frame capturing the moment of reaching the mountain peak, expressing one single emotion per image: Serenity and accomplishment, Joy and celebration, Solitude and reflection, Prayer and hope, or Bittersweet farewell. Use light direction, camera framing, and color tone to visually convey the emotion in anime keyframe style.";
         //p.Prompt = "A cinematic storyboard key frame showing the same mountain summit at a specific time of day — choose one per image: Before dawn (deep blue calm), Sunrise (golden light breaking through clouds), Afternoon (clear, bright atmosphere), Sunset (warm, glowing horizon), or Night (starry sky and tranquil mood). Each image should represent a single scene and resemble an anime movie keyframe with cinematic lighting transitions.";
-        p.Model = "gpt-image-1";
+        p.Model = ModelNames.Gpt_Image_2_6_Sunburst;
         p.Quality = "medium";
         p.N = 1; // Streaming only supported N=1
         p.Partial_Images = 3;
@@ -1418,22 +1458,25 @@ public class OpenAIPlayground
             }
         }
     }
-    private async ValueTask ImageGenerationByGpt4o()
+    private async ValueTask ImageGenerationHighQuality()
     {
         var cl = OpenAIClient;
 
         var p = new ImagesGenerationsParameter();
         p.Prompt = "A photorealistic image of a beautiful landscape under a blue sky. The scene features a wide, lush green field, with the sun shining brightly and casting soft shadows. The sky is a clear, deep blue with a few fluffy white clouds scattered around. The field is vibrant and green, giving a sense of calm and tranquility. The image should have a high-resolution, 4K-like quality, capturing the details of the grass, the texture of the clouds, and the vividness of the blue sky.";
-        p.Model = "gpt-5";
-        p.Quality = "hd";
+        p.Model = ModelNames.Gpt_Image_2_6_Sunburst;
+        p.Quality = "high";
 
         Console.WriteLine("Image generate start");
         var res = await cl.ImagesGenerationsAsync(p);
         foreach (var item in res.Data)
         {
-            Console.WriteLine(item.Url);
+            var filePath = Path.Combine(Environment.CurrentDirectory, $"Image_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+            File.WriteAllBytes(filePath, item.GetBytes());
+            Console.WriteLine("File is created to " + filePath);
         }
     }
+    // Historical example. The Image Variations endpoint required DALL-E 2, which has been shut down.
     private async ValueTask ImageVariation()
     {
         var cl = OpenAIClient;
@@ -1446,6 +1489,7 @@ public class OpenAIPlayground
         }
     }
 
+    // Historical example. The OpenAI Videos API has been shut down.
     private async ValueTask VideoGeneration()
     {
         var cl = OpenAIClient;
@@ -1490,7 +1534,7 @@ public class OpenAIPlayground
             Console.WriteLine(item.ToString());
         }
 
-        var res1 = await cl.ModelRetrieveAsync("text-search-babbage-doc-001");
+        var res1 = await cl.ModelRetrieveAsync(ModelNames.Gpt_6_1_Terra);
         Console.WriteLine(res1.GetResponseBodyText());
     }
     private async ValueTask Moderation()
@@ -1501,6 +1545,7 @@ public class OpenAIPlayground
         Console.WriteLine(res);
     }
 
+    // Historical examples below use the retired OpenAI Assistants API.
     private async ValueTask<(string AssistantId, string ThreadId)> CreateNewThread()
     {
         var cl = OpenAIClient;
