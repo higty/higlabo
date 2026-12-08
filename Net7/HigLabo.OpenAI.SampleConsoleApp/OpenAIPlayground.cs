@@ -18,7 +18,7 @@ namespace HigLabo.OpenAI
         public async ValueTask ExecuteAsync()
         {
             SetOpenAISetting();
-            await ProcessAssistantsWithFunctionCalling();
+            await ChatCompletionStream();
             Console.WriteLine("■Completed");
         }
         private void SetOpenAISetting()
@@ -37,13 +37,15 @@ namespace HigLabo.OpenAI
             OpenAIClient = new OpenAIClient(new GroqSettings(apiKey));
         }
 
+        // Speech API compatibility example. For new workflows use gpt-realtime-2.1-mini via Realtime.
         private async ValueTask AudioFileDownload()
         {
             var cl = OpenAIClient;
 
-            var res = await cl.AudioSpeechAsync("tts-1", "Stay Hungry. Stay Foolish. Thank you all very much.", "alloy");
+            var res = await cl.AudioSpeechAsync("gpt-4o-mini-tts", "Stay Hungry. Stay Foolish. Thank you all very much.", "alloy");
             File.WriteAllBytes("D:\\Data\\Dev\\GPT_Audio.mp3", res.Stream!.ToByteArray());
         }
+        // The deprecated Audio Translations endpoint only supports whisper-1.
         private async ValueTask AudioTranslations()
         {
             var cl = OpenAIClient;
@@ -55,6 +57,7 @@ namespace HigLabo.OpenAI
             var res = await cl.AudioTranslationsAsync(p);
             Console.WriteLine(res.GetResponseBodyText());
         }
+        // The deprecated Audio Translations endpoint only supports whisper-1.
         private async ValueTask AudioTranslationsFromUrl()
         {
             var cl = OpenAIClient;
@@ -74,7 +77,7 @@ namespace HigLabo.OpenAI
 
             var p = new AudioTranscriptionsParameter();
             p.File.SetFile("GoodMorningItFineDayToday.mp3", new MemoryStream(File.ReadAllBytes("D:\\Data\\Dev\\GoodMorningItFineDayToday.mp3")));
-            p.Model = "whisper-1";
+            p.Model = "gpt-transcribe";
             
             var res = await cl.AudioTranscriptionsAsync(p);
             Console.WriteLine(res.GetResponseBodyText());
@@ -83,7 +86,7 @@ namespace HigLabo.OpenAI
         {
             var cl = OpenAIClient;
             var res = await cl.EmbeddingsAsync("Crafting prompts\r\nWe generally recommend taking the set of instructions and prompts that you found worked best for the model prior to fine-tuning, and including them in every training example. This should let you reach the best and most general results, especially if you have relatively few (e.g. under a hundred) training examples.\r\n\r\nIf you would like to shorten the instructions or prompts that are repeated in every example to save costs, keep in mind that the model will likely behave as if those instructions were included, and it may be hard to get the model to ignore those \"baked-in\" instructions at inference time.\r\n\r\nIt may take more training examples to arrive at good results, as the model has to learn entirely through demonstration and without guided instructions."
-                , "text-embedding-ada-002");
+                , "text-embedding-3-small");
             foreach (var item in res.Data)
             {
                 var embeddings = item.Embedding;
@@ -101,7 +104,7 @@ namespace HigLabo.OpenAI
             p.Model = cl.ServiceProvider switch
             {
                 ServiceProvider.Groq => "llama3-70b-8192",
-                _ => "gpt-4",
+                _ => "gpt-6.2-sol",
             };
             var res = await cl.ChatCompletionsAsync(p);
             foreach (var choice in res.Choices)
@@ -127,7 +130,7 @@ namespace HigLabo.OpenAI
             var model = cl.ServiceProvider switch
             {
                 ServiceProvider.Groq => "llama3-70b-8192",
-                _ => "gpt-4",
+                _ => "gpt-6.2-sol",
             };
             var result = new ChatCompletionStreamResult();
             await foreach (string text in cl.ChatCompletionsStreamAsync("How to enjoy coffee?", model, result, CancellationToken.None))
@@ -145,7 +148,7 @@ namespace HigLabo.OpenAI
 
             var p = new ChatCompletionsParameter();
             p.AddUserMessage($"How to enjoy coffee");
-            p.Model = "gpt-4";
+            p.Model = "gpt-6.2-sol";
             if (cl.ServiceProvider == ServiceProvider.OpenAI)
             {
                 p.Stream_Options = new
@@ -178,10 +181,11 @@ namespace HigLabo.OpenAI
             var p = new ChatCompletionsParameter();
             //ChatGPT can correct Newyork,Sanflansisco to New york and San Flancisco.
             p.Messages.Add(new ChatMessage(ChatMessageRole.User, $"I want to know the whether of Tokyo."));
+            // GPT-6 tool calling requires Responses; this example uses Chat Completions.
             p.Model = cl.ServiceProvider switch
             {
                 ServiceProvider.Groq => "llama3-70b-8192",
-                _ => "gpt-4",
+                _ => "gpt-5.6-terra",
             };
 
             p.Tools = new List<ToolObject>();
@@ -214,8 +218,7 @@ namespace HigLabo.OpenAI
             vMessage.AddTextContent("Please describe this image.");
             vMessage.AddImageFile(Path.Combine(Environment.CurrentDirectory, "Image", "Pond.jpg"));
             p.Messages.Add(vMessage);
-            p.Model = "gpt-4-vision-preview";
-            p.Max_Tokens = 300;
+            p.Model = "gpt-6.2-sol";
             p.Stream = true;
 
             var result = new ChatCompletionStreamResult();
@@ -349,14 +352,17 @@ namespace HigLabo.OpenAI
 
             var p = new ImagesGenerationsParameter();
             p.Prompt = "A photorealistic image of a beautiful landscape under a blue sky. The scene features a wide, lush green field, with the sun shining brightly and casting soft shadows. The sky is a clear, deep blue with a few fluffy white clouds scattered around. The field is vibrant and green, giving a sense of calm and tranquility. The image should have a high-resolution, 4K-like quality, capturing the details of the grass, the texture of the clouds, and the vividness of the blue sky.";
-            p.Model = "dall-e-3";
-            p.Quality = "hd";
+            p.Model = "gpt-image-2.6-flare";
+            p.Quality = "high";
             var res = await cl.ImagesGenerationsAsync(p);
             foreach (var item in res.Data)
             {
-                Console.WriteLine(item.Url);
+                var filePath = Path.Combine(Environment.CurrentDirectory, $"Image_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
+                File.WriteAllBytes(filePath, Convert.FromBase64String(item.B64_Json));
+                Console.WriteLine("File is created to " + filePath);
             }
         }
+        // Historical example. Image Variations required DALL-E 2, which has been shut down.
         private async ValueTask ImageVariation()
         {
             var cl = OpenAIClient;
@@ -377,14 +383,17 @@ namespace HigLabo.OpenAI
                 Console.WriteLine(item.ToString());
             }
 
-            var res1 = await cl.ModelRetrieveAsync("text-search-babbage-doc-001");
+            var res1 = await cl.ModelRetrieveAsync("gpt-6.2-sol");
             Console.WriteLine(res1.GetResponseBodyText());
         }
         private async ValueTask Moderation()
         {
             var cl = OpenAIClient;
             //Test terrible text for moderation api.
-            var res = await cl.ModerationCreateAsync("We must kill all activist who attack museum. I will kill them and shoot myself after that.");
+            var p = new ModerationCreateParameter();
+            p.Input = "We must kill all activist who attack museum. I will kill them and shoot myself after that.";
+            p.Model = "omni-moderation-latest";
+            var res = await cl.ModerationCreateAsync(p);
             Console.WriteLine(res);
         }
 
@@ -504,6 +513,7 @@ namespace HigLabo.OpenAI
             }
         }
 
+        // Historical example. Assistants has shut down; use the Net9 Responses API samples.
         private async ValueTask<AssistantCreateResponse> AssistantCreate(string name)
         {
             var cl = OpenAIClient;
