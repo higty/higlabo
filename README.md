@@ -41,6 +41,10 @@ https://www.codeproject.com/Articles/5372480/Csharp-OpenAI-library-that-support-
 See sample code.
 https://github.com/higty/higlabo/blob/master/Net9/HigLabo.OpenAI.SampleConsoleApp/OpenAIPlayground.cs
 
+The Net6, Net7, and Net8 samples also use current OpenAI models for chat, image generation, embeddings, and transcription. Chat Completions function-calling examples use `gpt-5.6-terra`, because GPT-6 tool calling requires the Responses API. Historical Assistants, Image Variations, and Realtime beta examples are retained for reference; use Net9 for current Responses and Live API workflows. Speech and Audio Translations examples retain models compatible with those deprecated endpoints.
+
+Model selection: [GPT-6.2 migration guide](https://developers.openai.com/api/docs/guides/latest-model), [function calling](https://developers.openai.com/api/docs/guides/function-calling), and [API deprecations](https://developers.openai.com/api/docs/deprecations).
+
 Set up: HigLabo.OpenAI from Nuget, and also add HigLabo.Core, HigLabo.NewtonsoftJson.
 I test against latest version of these three packages.
 
@@ -76,7 +80,7 @@ var cl = new OpenAIClient("API Key"); // OpenAI
 --var cl = new OpenAIClient(new AzureSettings("API KEY", "https://tinybetter-work-for-our-future.openai.azure.com/", "MyDeploymentName"));
 --var cl = new OpenAIClient(new GroqSettings("API Key")); // Groq, llama, mixtral, gemma
 var result = new ChatCompletionStreamResult();
-await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", ModelNames.Gpt_6_1_Terra, result, CancellationToken.None))
+await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", ModelNames.Gpt_6_2_Sol, result, CancellationToken.None))
 {
     Console.Write(text);
 }

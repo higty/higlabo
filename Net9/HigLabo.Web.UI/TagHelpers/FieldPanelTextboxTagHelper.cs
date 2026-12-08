@@ -48,6 +48,10 @@ public class FieldPanelTextboxTagHelper : TagHelper
                 {
                     tx.Attributes.Add("autocomplete", this.AutoComplete);
                 }
+                if (this.InputErrorKey.HasValue())
+                {
+                    tx.Attributes.Add("input-error-key", this.InputErrorKey);
+                }
                 if (this.TextboxAttributes != null)
                 {
                     tx.MergeAttributes(this.TextboxAttributes);

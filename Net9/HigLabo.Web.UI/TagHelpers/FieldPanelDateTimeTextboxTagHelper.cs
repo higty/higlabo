@@ -38,6 +38,10 @@ public class FieldPanelDateTimeTextboxTagHelper : TagHelper
                 {
                     input.Attributes.Add("autocomplete", this.AutoComplete);
                 }
+                if (this.InputErrorKey.HasValue())
+                {
+                    input.Attributes.Add("input-error-key", this.InputErrorKey);
+                }
                 div.InnerHtml.AppendHtml(input);
             }
             {
@@ -50,6 +54,10 @@ public class FieldPanelDateTimeTextboxTagHelper : TagHelper
                 if (this.AutoComplete.HasValue())
                 {
                     input.Attributes.Add("autocomplete", this.AutoComplete);
+                }
+                if (this.InputErrorKey.HasValue())
+                {
+                    input.Attributes.Add("input-error-key", this.InputErrorKey);
                 }
                 div.InnerHtml.AppendHtml(input);
             }

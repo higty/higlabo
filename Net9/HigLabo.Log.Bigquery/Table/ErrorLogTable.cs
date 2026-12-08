@@ -49,6 +49,11 @@ public class ErrorLogTable : BigQueryTable
         }
         public static Record Create(Exception exception, Int32 errorLevel, string userId, String message)
         {
+            var prefix = message.IsNullOrEmpty() ? "" : message + Environment.NewLine;
+            return Create(exception, errorLevel, userId, prefix + exception.Message, prefix + exception.ToString());
+        }
+        public static Record Create(Exception exception, Int32 errorLevel, string userId, string message, string description)
+        {
             var r = new Record();
             r.LogId = SequentialGuid.NewGuid();
             r.ExceptionType = exception.GetType().Name;
@@ -59,16 +64,8 @@ public class ErrorLogTable : BigQueryTable
             r.ThreadId = Thread.CurrentThread.ManagedThreadId;
             r.UserId = userId;
             r.ErrorLevel = errorLevel;
-            if (message.IsNullOrEmpty())
-            {
-                r.Message = exception.Message;
-                r.Description = exception.ToString();
-            }
-            else
-            {
-                r.Message = message + Environment.NewLine + exception.Message;
-                r.Description = message + Environment.NewLine + exception.ToString();
-            }
+            r.Message = message;
+            r.Description = description;
             return r;
         }
     }

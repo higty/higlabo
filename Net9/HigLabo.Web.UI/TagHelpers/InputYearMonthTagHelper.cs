@@ -20,6 +20,7 @@ public class InputYearMonthTagHelper : TagHelper
     public int? Month { get; set; }
     public Func<int?, string> CreateYearText { get; set; } = (year) => year.HasValue ? year.Value.ToString("0000") : "";
     public Func<int?, string> CreateMonthText { get; set; } = (month) => month.HasValue ? new DateTime(2000, month.Value, 1).ToString("MM") : "";
+    public string InputErrorKey { get; set; } = "";
 
     public IDictionary<string, string?>? SelectYearAttributes { get; set; }
     public IDictionary<string, string?>? SelectMonthAttributes { get; set; }
@@ -35,6 +36,10 @@ public class InputYearMonthTagHelper : TagHelper
         output.Attributes.Add("hig-property-type", "Object");
         {
             var dl = new TagBuilder("select");
+            if (this.InputErrorKey.HasValue())
+            {
+                dl.Attributes.Add("input-error-key", this.InputErrorKey);
+            }
             if (this.SelectYearAttributes != null)
             {
                 dl.MergeAttributes(this.SelectYearAttributes);
@@ -62,6 +67,10 @@ public class InputYearMonthTagHelper : TagHelper
         }
         {
             var dl = new TagBuilder("select");
+            if (this.InputErrorKey.HasValue())
+            {
+                dl.Attributes.Add("input-error-key", this.InputErrorKey);
+            }
             if (this.SelectMonthAttributes != null)
             {
                 dl.MergeAttributes(this.SelectMonthAttributes);

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Data;
 using System.Data.Common;
 
 namespace HigLabo.Data;
@@ -37,15 +36,11 @@ public class DatabaseException : Exception
 
         if (Command != null)
         {
-            sb.Append("SqlCommand.CommandText=");
-            sb.Append(Command.CommandText);
-            sb.AppendLine();
-            foreach (var parameter in Command.Parameters)
+            sb.Append("DbCommand.CommandType=").AppendLine(Command.CommandType.ToString());
+            sb.Append("DbCommand.CommandText=").AppendLine(Command.CommandText);
+            foreach (DbParameter parameter in Command.Parameters)
             {
-                var p = parameter as IDbDataParameter;
-                if (p == null) { continue; }
-                sb.AppendFormat("{0}={1}", p.ParameterName, p.Value);
-                sb.AppendLine();
+                sb.AppendLine(parameter.ParameterName);
             }
         }
         sb.AppendLine(base.ToString());

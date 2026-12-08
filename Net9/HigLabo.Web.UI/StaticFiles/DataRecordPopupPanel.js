@@ -218,7 +218,7 @@ export class DataRecordPopupPanel {
                 left = 0;
             }
             else {
-                left = window.innerWidth - $(dpl).getInnerWidth() - scrollBarAdjustWidth;
+                left = window.innerWidth - popupWidth - scrollBarAdjustWidth;
             }
         }
         else {

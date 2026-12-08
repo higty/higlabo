@@ -13,6 +13,7 @@ public class InputTextareaTagHelper : TagHelper
     public string Value { get; set; } = "";
     public string Placeholder { get; set; } = "";
     public bool AutoHeightResize { get; set; } = false;
+    public string InputErrorKey { get; set; } = "";
 
     public IDictionary<string, string?>? TextboxAttributes { get; set; }
 
@@ -37,6 +38,10 @@ public class InputTextareaTagHelper : TagHelper
             if (this.AutoHeightResize == true)
             {
                 tx.Attributes.Add("auto-height-resize", "true");
+            }
+            if (this.InputErrorKey.HasValue())
+            {
+                tx.Attributes.Add("input-error-key", this.InputErrorKey);
             }
             if (this.TextboxAttributes != null)
             {

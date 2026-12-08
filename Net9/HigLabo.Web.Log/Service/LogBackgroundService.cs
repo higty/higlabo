@@ -37,9 +37,13 @@ public class LogBackgroundService : BackgroundService
     }
     public void AddErrorLog(Exception exception, Int32 errorLevel, string userId, string message)
     {
-        var cm = new LogAddCommand(this.WebAccessLogTable, this.ErrorLogTable);
         var r = ErrorLogTable.Record.Create(exception, errorLevel, userId, message);
-        cm.ErrorList.Add(r);
+        this.AddErrorLog(r);
+    }
+    public void AddErrorLog(ErrorLogTable.Record record)
+    {
+        var cm = new LogAddCommand(this.WebAccessLogTable, this.ErrorLogTable);
+        cm.ErrorList.Add(record);
         this.AddCommand(cm);
     }
 }

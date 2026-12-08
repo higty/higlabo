@@ -5,9 +5,11 @@
   --color-scrollbar-track: var(--color-set-glay-05);
   --color-scrollbar-thumb: var(--color-set-glay-03);
   --color-text: var(--color-set-glay-09);
-  --color-input-error-text: #ff4400;
-  --color-border: var(--color-glay-03);
-  --color-border-focus: var(--color-glay-05);
+  --color-input-error-bg: #FFF4F5;
+  --color-input-error-text: #B4233D;
+  --color-input-error-border: #D9485F;
+  --color-border: var(--color-set-glay-03);
+  --color-border-focus: var(--color-set-glay-05);
   /* Glay */
   --color-set-glay-01: #F4F4F4;
   --color-set-glay-02: #E9E9E9;
@@ -680,7 +682,7 @@ dialog {
   width: 100%;
   height: 100%;
   border-radius: 30px;
-  background: var(--color-glay-03);
+  background: var(--color-set-glay-03);
   position: relative;
   display: inline-block;
   width: 40px;
@@ -741,8 +743,21 @@ dialog {
   display: none;
   font-size: 12px;
   color: var(--color-input-error-text);
-  white-space: pre-wrap;
   word-break: break-all;
+}
+.input-error[error=true] {
+  display: block;
+}
+
+input[type=text][error=true],
+input[type=password][error=true],
+input[type=number][error=true],
+input[type=email][error=true],
+input[type=url][error=true],
+select[error=true] {
+  background-color: var(--color-input-error-bg);
+  color: var(--color-input-error-text);
+  border: solid 1px var(--color-input-error-border);
 }
 
 .data-view:not([view-type]) {

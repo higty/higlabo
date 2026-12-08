@@ -13,6 +13,7 @@ public class InputTextTagHelper : TagHelper
     public string Placeholder { get; set; } = "";
     public bool DatePicker { get; set; } = false;
     public string AutoComplete { get; set; } = "off";
+    public string InputErrorKey { get; set; } = "";
 
     public IDictionary<string, string?>? TextboxAttributes { get; set; }
 
@@ -43,6 +44,10 @@ public class InputTextTagHelper : TagHelper
             if (this.Placeholder.HasValue())
             {
                 tx.Attributes.Add("placeholder", this.Placeholder);
+            }
+            if (this.InputErrorKey.HasValue())
+            {
+                tx.Attributes.Add("input-error-key", this.InputErrorKey);
             }
             if (this.TextboxAttributes != null)
             {

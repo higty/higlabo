@@ -1,0 +1,93 @@
+name: Publish NuGet packages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-nuget-master
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'higty/higlabo' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Build NuGet packages
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packageDirectory = Join-Path $env:RUNNER_TEMP 'nuget-packages'
+          New-Item -ItemType Directory -Path $packageDirectory -Force | Out-Null
+
+          # Match the current generator's Net9 package scope; exclude tools and samples.
+          $projects = @(Get-ChildItem -Path 'Net9/*/*.csproj' -File | Where-Object {
+            [xml]$projectXml = Get-Content -LiteralPath $_.FullName -Raw
+            @($projectXml.Project.PropertyGroup.GeneratePackageOnBuild) -contains 'true'
+          } | Sort-Object FullName)
+          if ($projects.Count -eq 0) {
+            throw 'No package projects were found under Net9.'
+          }
+
+          foreach ($project in $projects) {
+            Write-Host "Building $($project.Name)"
+            dotnet build $project.FullName --configuration Release `
+              "-p:PackageOutputPath=$packageDirectory" -p:ContinuousIntegrationBuild=true
+            if ($LASTEXITCODE -ne 0) {
+              throw "Build failed: $($project.FullName)"
+            }
+          }
+
+          $packages = @(Get-ChildItem -LiteralPath $packageDirectory -Filter '*.nupkg' -File |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' })
+          if ($packages.Count -ne $projects.Count) {
+            throw "Expected $($projects.Count) packages, but found $($packages.Count)."
+          }
+          $packages | ForEach-Object { Write-Host "Ready to publish: $($_.Name)" }
+
+      - name: Authenticate to NuGet.org with OIDC
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: higty
+
+      - name: Publish new package versions
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packageDirectory = Join-Path $env:RUNNER_TEMP 'nuget-packages'
+          $packages = Get-ChildItem -LiteralPath $packageDirectory -Filter '*.nupkg' -File |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' } | Sort-Object Name
+          foreach ($package in $packages) {
+            dotnet nuget push $package.FullName `
+              --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) {
+              throw "Publish failed: $($package.Name)"
+            }
+          }

@@ -19,6 +19,8 @@ public class InputDateTagHelper : TagHelper
     public string Placeholder { get; set; } = "";
     public string AutoComplete { get; set; } = "off";
     public string CalendarImageUrl { get; set; } = Default.CalendarImageUrl;
+    public string InputErrorKey { get; set; } = "";
+
     public IDictionary<string, string?>? TextboxAttributes { get; set; }
 
     public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
@@ -45,6 +47,10 @@ public class InputDateTagHelper : TagHelper
             if (this.Placeholder.HasValue())
             {
                 tx.Attributes.Add("placeholder", this.Placeholder);
+            }
+            if (this.InputErrorKey.HasValue())
+            {
+                tx.Attributes.Add("input-error-key", this.InputErrorKey);
             }
             if (this.TextboxAttributes != null)
             {

@@ -139,7 +139,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => ModelNames.Gpt_6_1_Terra,
+            _ => ModelNames.Gpt_6_2_Sol,
         };
         var res = await cl.ChatCompletionCreateAsync(p);
         foreach (var choice in res.Choices)
@@ -173,7 +173,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => ModelNames.Gpt_6_1_Terra,
+            _ => ModelNames.Gpt_6_2_Sol,
         };
         var result = new ChatCompletionStreamResult();
         await foreach (string text in cl.ChatCompletionCreateStreamAsync("How to enjoy coffee?", model, result, CancellationToken.None))
@@ -196,7 +196,7 @@ public class OpenAIPlayground
 
         var p = new ChatCompletionCreateParameter();
         p.AddUserMessage($"How to enjoy coffee");
-        p.Model = ModelNames.Gpt_6_1_Terra;
+        p.Model = ModelNames.Gpt_6_2_Sol;
         if (cl.ServiceProvider == ServiceProvider.OpenAI)
         {
             p.Stream_Options = new
@@ -232,9 +232,9 @@ public class OpenAIPlayground
         vMessage.AddTextContent("Please describe this image.");
         vMessage.AddImageFile(Path.Combine(Environment.CurrentDirectory, "Image", "Pond.jpg"));
         p.Messages.Add(vMessage);
-        p.Model = ModelNames.Gpt_6_1_Terra;
-        p.Reasoning_Effort = "none";
-        p.Max_Completion_Tokens = 300;
+        p.Model = ModelNames.Gpt_6_2_Sol;
+        p.Reasoning_Effort = "low";
+        p.Max_Completion_Tokens = 4096;
         p.Stream = true;
 
         var result = new ChatCompletionStreamResult();
@@ -254,7 +254,7 @@ public class OpenAIPlayground
         p.Model = cl.ServiceProvider switch
         {
             ServiceProvider.Groq => "llama3-70b-8192",
-            _ => ModelNames.Gpt_6_1_Terra,
+            _ => ModelNames.Gpt_6_2_Sol,
         };
 
         //Use anonymous object to define json schema.
@@ -330,7 +330,7 @@ public class OpenAIPlayground
         {
             ServiceProvider.Groq => "llama3-70b-8192",
             ServiceProvider.DeepSeek => "deepseek-chat",
-            _ => ModelNames.Gpt_6_1_Terra,
+            _ => ModelNames.Gpt_6_2_Sol,
         };
         p.Reasoning_Effort = "medium";
         var res = await cl.ChatCompletionCreateAsync(p);
@@ -397,8 +397,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_Luna;
-        p.Reasoning = new() { Effort = "none" };
+        p.Model = ModelNames.Gpt_6_2_Sol;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("I want to know the whether of Tokyo and longitude and latitude.");
 
         p.Parallel_Tool_Calls = true;
@@ -442,8 +442,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_Luna;
-        p.Reasoning = new() { Effort = "none" };
+        p.Model = ModelNames.Gpt_6_2_Sol;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("I want to know the whether of Tokyo and longitude and latitude. And I want to know the good spot to visit in Japan.");
 
         p.Parallel_Tool_Calls = true;
@@ -497,8 +497,8 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_Luna;
-        p.Reasoning = new() { Effort = "none" };
+        p.Model = ModelNames.Gpt_6_2_Sol;
+        p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("How to enjoy coffee near by Shibuya station? Please search shop list from web.");
         p.Tools = [];
         p.Tools.Add(new WebSearchTool());
@@ -979,7 +979,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_1_Terra;
+        p.Model = ModelNames.Gpt_6_2_Sol;
         //p.Instructions = "You are a personal math tutor. When asked a math question, run code to answer the question.";
         p.AddUserMessage($"Write a bash script that takes a matrix represented as a string with \r\nformat '[1,2],[3,4],[5,6]' and prints the transpose in the same format.");
         p.Reasoning = new();
@@ -1534,14 +1534,17 @@ public class OpenAIPlayground
             Console.WriteLine(item.ToString());
         }
 
-        var res1 = await cl.ModelRetrieveAsync(ModelNames.Gpt_6_1_Terra);
+        var res1 = await cl.ModelRetrieveAsync(ModelNames.Gpt_6_2_Sol);
         Console.WriteLine(res1.GetResponseBodyText());
     }
     private async ValueTask Moderation()
     {
         var cl = OpenAIClient;
         //Test terrible text for moderation api.
-        var res = await cl.ModerationCreateAsync("We must kill all activist who attack museum. I will kill them and shoot myself after that.");
+        var p = new ModerationCreateParameter();
+        p.Input = "We must kill all activist who attack museum. I will kill them and shoot myself after that.";
+        p.Model = "omni-moderation-latest";
+        var res = await cl.ModerationCreateAsync(p);
         Console.WriteLine(res);
     }
 
@@ -1669,6 +1672,7 @@ public class OpenAIPlayground
         }
     }
 
+    // Historical example. Assistants has shut down; use the Net9 Responses API samples.
     private async ValueTask<AssistantCreateResponse> AssistantCreate(string name)
     {
         var cl = OpenAIClient;

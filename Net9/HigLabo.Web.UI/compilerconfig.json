@@ -1,9 +1,5 @@
 ﻿[
   {
-    "outputFile": "StaticFiles/HigLabo.css",
-    "inputFile": "StaticFiles/HigLabo.scss"
-  },
-  {
     "outputFile": "StaticFiles/HigLabo-Button.css",
     "inputFile": "StaticFiles/HigLabo-Button.scss"
   },
@@ -34,5 +30,9 @@
   {
     "outputFile": "StaticFiles/HigLabo-OrdinalPanel.css",
     "inputFile": "StaticFiles/HigLabo-OrdinalPanel.scss"
+  },
+  {
+    "outputFile": "StaticFiles/color.css",
+    "inputFile": "StaticFiles/color.scss"
   }
 ]

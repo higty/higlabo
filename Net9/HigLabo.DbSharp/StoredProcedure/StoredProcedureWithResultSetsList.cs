@@ -146,6 +146,7 @@ public abstract class StoredProcedureWithResultSetsList<T, TResultSetList> : Sto
         try
         {
             var cm = CreateCommand(database);
+            this.OnExecuting(new StoredProcedureEventArgs(database, cm));
             dr = await database.ExecuteReaderAsync(cm, commandBehavior, cancellation).ConfigureAwait(false);
             Int32 index = 0;
             while (true)
