@@ -120,9 +120,10 @@ public class WorkerThreadService
             var e = new WorkerThreadServiceCompletedEventArgs();
             if (this.Generator != null)
             {
-                e.TableFileText = await this.Generator.CreateTableFile();
-                e.StoredProcedureFileText = await this.Generator.CreateStoredProcedureFile();
-                e.TableSchemeJsonText = await this.Generator.CreateTableSchemeJsonText();
+                var definition = await this.Generator.LoadDefinitionsAsync();
+                e.TableFileText = this.Generator.CreateTableFile(definition);
+                e.StoredProcedureFileText = this.Generator.CreateStoredProcedureFile(definition);
+                e.TableSchemeJsonText = this.Generator.CreateTableSchemeJsonText(definition);
             }
             this.Completed?.Invoke(this, e);
         }

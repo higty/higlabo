@@ -23,7 +23,7 @@ public class NotSupportedTest
         _AutoMapperConfiguration = new AutoMapper.MapperConfiguration(config => {
             config.CreateMap<Building, Building>();
             config.CreateMap<TreeNode, TreeNode>();
-        });
+        }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
         var mapper = _AutoMapperConfiguration.CreateMapper();
         var b1 = new Building();
         var b2 = mapper.Map<Building>(b1);

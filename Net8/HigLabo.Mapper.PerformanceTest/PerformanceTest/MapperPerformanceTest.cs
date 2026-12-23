@@ -46,7 +46,7 @@ public class MapperPerformanceTest
             config.CreateMap<Customer, Customer>();
             config.CreateMap<Customer, CustomerDTO>();
             config.CreateMap<Address, AddressDTO>();
-        });
+        }, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
         this.AutoMapper = _AutoMapperConfiguration.CreateMapper();
 
         TinyMapper.Bind<Address, Address>();

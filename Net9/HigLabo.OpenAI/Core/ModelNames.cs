@@ -2,6 +2,7 @@ namespace HigLabo.OpenAI;
 
 public static class ModelNames
 {
+    public const string Gpt_6_3_Astra = "gpt-6.3-astra";
     public const string Gpt_6_2_Astra = "gpt-6.2-astra";
     public const string Gpt_6_2_Sol = "gpt-6.2-sol";
     public const string Gpt_6_1_Terra = "gpt-6.1-terra";
@@ -132,7 +133,7 @@ public static class ModelNames
     }
     private static bool IsGpt6Model(string modelName)
     {
-        return modelName.Trim().ToLowerInvariant() is Gpt_6_2_Astra or Gpt_6_2_Sol or Gpt_6_Astra or Gpt_6_1_Sol or Gpt_6_1_Terra or Gpt_6_Sol or Gpt_6_Luna;
+        return modelName.Trim().ToLowerInvariant() is Gpt_6_3_Astra or Gpt_6_2_Astra or Gpt_6_2_Sol or Gpt_6_Astra or Gpt_6_1_Sol or Gpt_6_1_Terra or Gpt_6_Sol or Gpt_6_Luna;
     }
     private static bool HasLongContextPricing(string modelName)
     {
@@ -156,6 +157,7 @@ public static class ModelNames
     {
         switch (modelName.Trim().ToLowerInvariant())
         {
+            case Gpt_6_3_Astra:
             case Gpt_6_2_Astra: return calculateCost(8.00m, 0.40m, 40.00m);
             case Gpt_6_2_Sol: return calculateCost(2.00m, 0.10m, 10.00m);
             case Gpt_6_Astra: return calculateCost(10.00m, 1.00m, 50.00m);

@@ -523,7 +523,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Model = ModelNames.Gpt_6_3_Astra;
         p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];
@@ -568,7 +568,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Model = ModelNames.Gpt_6_3_Astra;
         p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];
@@ -612,7 +612,7 @@ public class OpenAIPlayground
         var cl = OpenAIClient;
 
         var p = new ResponseCreateParameter();
-        p.Model = ModelNames.Gpt_6_2_Astra;
+        p.Model = ModelNames.Gpt_6_3_Astra;
         p.Reasoning = new() { Effort = "low" };
         p.AddUserMessage("Search for recent images and supporting text sources about the Golden Gate Bridge at sunset.");
         p.Tools = [];

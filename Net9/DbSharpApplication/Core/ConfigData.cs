@@ -53,11 +53,63 @@ public class ConfigData
         }
     }
 
-    public void Save()
+    [XmlIgnore]
+    public bool IsSaving { get; private set; }
+
+    public async Task<bool> SaveAsync(Window owner)
     {
-        var cv = new XmlConverter();
-        File.WriteAllText(SettingFilePath, cv.Serialize(this));
-        File.WriteAllText(GetSchemeFilePath(), cv.Serialize(SchemeData.Current));
+        if (this.IsSaving) { return false; }
+
+        this.IsSaving = true;
+        var isEnabled = owner.IsEnabled;
+        owner.IsEnabled = false;
+        try
+        {
+            var cv = new XmlConverter();
+            var settingFilePath = SettingFilePath;
+            var settingXmlText = cv.Serialize(this);
+            var schemeFilePath = this.GetSchemeFilePath();
+            var schemeXmlText = cv.Serialize(SchemeData.Current);
+            await WriteAllTextWithRetryAsync(settingFilePath, settingXmlText);
+            await WriteAllTextWithRetryAsync(schemeFilePath, schemeXmlText);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            MessageBox.Show(owner, T.Text.Get("Failed to save the file.", "ファイルの保存に失敗しました。")
+                + Environment.NewLine + ex.Message,
+                T.Text.Get("Save failed", "保存失敗"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
+        finally
+        {
+            owner.IsEnabled = isEnabled;
+            this.IsSaving = false;
+        }
+    }
+    private static async Task WriteAllTextWithRetryAsync(string filePath, string text)
+    {
+        var retryCount = 0;
+        while (true)
+        {
+            try
+            {
+                File.WriteAllText(filePath, text);
+                return;
+            }
+            catch (IOException ex) when (retryCount < 3 && IsFileLockError(ex))
+            {
+                retryCount++;
+                await Task.Delay(200);
+            }
+        }
+    }
+    private static bool IsFileLockError(IOException exception)
+    {
+        // Sharing violation, lock violation, or an open user-mapped section.
+        return exception.HResult is unchecked((int)0x80070020)
+            or unchecked((int)0x80070021)
+            or unchecked((int)0x800704C8);
     }
     public static void Load()
     {

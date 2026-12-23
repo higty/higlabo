@@ -1,4 +1,5 @@
 ﻿Release note
+2026-12-12 updated. Added GPT-6.3 Astra, standard text-token cost estimates, persistent reasoning, native audio input and hosted video understanding. Updated Astra samples.
 2026-11-20 updated. Added GPT-Live-1.1 and Live WebRTC session creation with voice, delegation and wake-policy configuration.
 2026-11-18 updated. Added GPT-6.2 Astra/Sol model constants and standard text-token cost estimates, including cache writes and long-context rates. Updated the Astra/Sol examples to GPT-6.2.
 2026-11-07 updated. Added GPT-6.1 Terra, GPT-6 Cyber/Rosalind and GPT Image 2.6 model constants; current Responses and image API options; compaction, token counting and response cancellation; JSON image editing; 12-hour cache pricing.
@@ -198,3 +199,27 @@ Official references checked 2026-09-30:
 Run regression tests from the repository root with `dotnet test Net9/HigLabo.OpenAI.Test/HigLabo.OpenAI.Test.csproj`. Tests use a local HTTP handler and do not call the paid API.
 
 
+
+## GPT-6.3 Astra
+
+Use `ModelNames.Gpt_6_3_Astra` with the existing Responses APIs. Standard text-token estimates include cache reads, 30-minute / 12-hour cache writes, and long-context rates above 272,000 input tokens. See the [model and pricing](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+
+For fixed effort, use `low`, `medium`, `high`, `xhigh`, or `max`. When migrating from GPT-6.2 Astra, omit `Reasoning.Mode = "pro"` and use `Service_Tier = "fast"` or omit the tier instead of `"ultrafast"`. See the [migration guide](https://developers.openai.com/api/docs/guides/latest-model).
+
+For [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) (beta), omit `Effort`, include the hosted clock tool, and use the supported `24h` deadline. The caller controls retrieval and cancellation using the existing Responses APIs; this example only starts the response.
+
+```csharp
+var request = new ResponseCreateParameter
+{
+    Model = ModelNames.Gpt_6_3_Astra,
+    Background = true,
+    Reasoning = new() { Experimental = new() { Persistent = new() { Deadline = "24h" } } },
+    Tools = new() { new ClockTool() },
+};
+request.AddUserMessage("Plan an 11-week season for 12 teams, with each team playing once a week.");
+var response = await client.ResponseCreateAsync(request);
+```
+
+For [audio understanding](https://developers.openai.com/api/docs/guides/audio-understanding), use `request.AddAudio(fileId)` after uploading audio with Files API purpose `user_data`, or `request.AddAudio("audio/mpeg", audioBytes)` for an inline data URL. For raw PCM, set `ResponseInputContent.Format` to `new { type = "audio/pcm", sample_rate = 16000 }` alongside `Audio_Url`.
+
+For [hosted video understanding](https://developers.openai.com/api/docs/guides/tools-video-understanding), upload a video with purpose `user_data`, then call `request.AddVideo(fileId)` and include `new VideoReadTool()` in `Tools`. The server executes `video_read`; client-executed video tools require their own tool-result handling. Audio/video and tool charges are outside the standard text-token estimate.

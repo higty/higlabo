@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>netcoreapp2.0</TargetFramework>
+    <RuntimeFrameworkVersion>2.0.9</RuntimeFrameworkVersion>
 
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -15,6 +16,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\HigLabo.Converter\HigLabo.Converter.csproj" />
     <ProjectReference Include="..\..\HigLabo.Core\HigLabo.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
   </ItemGroup>
 
 </Project>

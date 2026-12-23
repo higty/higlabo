@@ -5,7 +5,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<Version>8.16.0.1</Version>
+		<Version>8.16.0.2</Version>
 		<Authors>Higty</Authors>
 		<Company>HigLabo</Company>
 		<Copyright>Copyright © 2011- HigLabo All Rights Reserved</Copyright>
@@ -13,7 +13,7 @@
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 	</PropertyGroup>
   <ItemGroup>
-	  <PackageReference Include="AngleSharp" Version="1.1.2" />
+	  <PackageReference Include="AngleSharp" Version="1.5.0" />
 	  <PackageReference Include="Selenium.Support" Version="4.27.0" />
 	  <PackageReference Include="Selenium.WebDriver" Version="4.27.0" />
 	  <PackageReference Include="Selenium.WebDriver.ChromeDriver" Version="131.0.6778.10800" />

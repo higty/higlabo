@@ -6,7 +6,7 @@
 	  <Nullable>enable</Nullable>
 	  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-	  <Version>10.0.0</Version>
+	  <Version>10.0.1</Version>
 	  <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 	  <Company>HigLabo</Company>
 	  <Authors>Higty</Authors>
@@ -24,6 +24,10 @@
   <ItemGroup>
     <ProjectReference Include="..\HigLabo.Core\HigLabo.Core.csproj" />
     <ProjectReference Include="..\HigLabo.DbSharp.Cache\HigLabo.DbSharp.Cache.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

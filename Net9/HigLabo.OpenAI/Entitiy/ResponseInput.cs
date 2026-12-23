@@ -55,6 +55,24 @@ public class ResponseInput : List<ResponseInputMessage>
         input.AddImage(contentType, data);
         this.Add(input);
     }
+    public void AddAudio(string fileId)
+    {
+        var input = new ResponseInputMessage { Role = "user" };
+        input.AddAudio(fileId);
+        this.Add(input);
+    }
+    public void AddAudio(string contentType, byte[] data)
+    {
+        var input = new ResponseInputMessage { Role = "user" };
+        input.AddAudio(contentType, data);
+        this.Add(input);
+    }
+    public void AddVideo(string fileId)
+    {
+        var input = new ResponseInputMessage { Role = "user" };
+        input.AddVideo(fileId);
+        this.Add(input);
+    }
     public void AddToolCallMessage(ResponseStreamOutputItem.OutputItem toolCall, string output)
     {
         {
@@ -102,6 +120,22 @@ public partial class ResponseCreateParameter
         if (this.Input == null) { this.Input = new(); }
         this.Input.AddImage(contentType, data);
     }
+    public void AddAudio(string fileId)
+    {
+        this.Input ??= new();
+        this.Input.AddAudio(fileId);
+    }
+    public void AddAudio(string contentType, byte[] data)
+    {
+        this.Input ??= new();
+        this.Input.AddAudio(contentType, data);
+    }
+    /// <summary>Add an uploaded video. Include VideoReadTool in Tools.</summary>
+    public void AddVideo(string fileId)
+    {
+        this.Input ??= new();
+        this.Input.AddVideo(fileId);
+    }
     public void AddToolCallMessage(ResponseStreamOutputItem.OutputItem toolCall, string output)
     {
         if (this.Input == null) { this.Input = new(); }
@@ -127,6 +161,28 @@ public class ResponseInputMessage
         content.Type = "input_file";
         content.File_Id = fileId;
         this.Content.Add(content);
+    }
+
+    /// <summary>Add audio uploaded with Files API purpose user_data.</summary>
+    public void AddAudio(string fileId)
+    {
+        this.Content.Add(new ResponseInputContent { Type = "input_audio", File_Id = fileId });
+    }
+    public void AddAudio(string contentType, byte[] data)
+    {
+        this.Content.Add(new ResponseInputContent
+        {
+            Type = "input_audio",
+            Audio_Url = data.CreateBase64FileString(contentType),
+        });
+    }
+    /// <summary>Add a video uploaded with Files API purpose user_data. Include VideoReadTool in Tools.</summary>
+    public void AddVideo(string fileId)
+    {
+        this.Content.Add(new ResponseInputContent
+        {
+            Type = "input_video_reference", Execution = "server", File_Id = fileId,
+        });
     }
 
     public void AddPngImage(byte[] data)
@@ -181,6 +237,11 @@ public class ResponseInputContent
     public string? FileName { get; set; }
     public string? File_Data { get; set; }
     public string? Image_Url { get; set; }
+    /// <summary>Inline audio data URL, for example data:audio/mpeg;base64,...</summary>
+    public string? Audio_Url { get; set; }
+    /// <summary>Audio format configuration, required for raw PCM (type and sample_rate).</summary>
+    public object? Format { get; set; }
+    public string? Execution { get; set; }
     public string? Detail { get; set; }
 }
 public class ResponseConfigurationUpdateMessage : ResponseInputMessage

@@ -89,7 +89,7 @@ public class GoogleAIClientPlayground
     {
         var request = new InteractionsCreateParameter
         {
-            Model = ModelNames.Gemini_4_Hydrogen,
+            Model = ModelNames.Gemini_4_Neon,
             GenerationConfig = new { thinking_level = "medium" },
         };
         request.SetInput("How to enjoy Japan?");

@@ -111,7 +111,6 @@ export class DataRecordPopupPanel {
             $(dpl).setAttribute("hx-include-object", JSON.stringify(o));
         }
         $(dpl).setAttribute("selection-mode", $(this.currentPanel).getAttribute("selection-mode"));
-        this.htmx.process(dpl);
         $(dpl).findDescendants("[search-textbox]").setValue("");
         if ($(dpl).getAttribute("search-default-list") == "true") {
             const loadingTemplateId = $(this.currentPanel).getAttribute("loading-template-id");
@@ -128,7 +127,6 @@ export class DataRecordPopupPanel {
         if ($(element).hasAttribute("template-id")) {
             const html = $("#" + $(element).getAttribute("template-id")).getInnerHtml();
             $(dpl).findDescendants("[record-list-panel]").setInnerHtml(html);
-            this.htmx.process(dpl);
         }
         const allowSearch = $(this.currentPanel).getAttribute("allow-search") == "true";
         if (allowSearch) {
@@ -267,13 +265,11 @@ export class DataRecordPopupPanel {
         }
     }
     addTemplate(recordListPanel, templateId) {
-        const rpl = recordListPanel;
         const html = $(templateId).getInnerHtml();
         const templatePanel = document.createElement("div");
         templatePanel.innerHTML = html;
-        rpl.insertAdjacentElement("beforeend", templatePanel.children[0]);
-        const div = rpl.children[rpl.children.length - 1];
-        this.htmx.process(div);
+        const div = templatePanel.children[0];
+        $(recordListPanel).insertAdjacentElement("beforeend", div);
         div.scrollIntoView();
         $(div).findDescendants("input[type='text']").setFocus();
     }
@@ -317,24 +313,20 @@ export class DataRecordPopupPanel {
         else if (e.key == "Enter") {
             this.recordSelected(element);
         }
-        else if (e.key == "ArrowUp") {
-            const pl = $(element).getSibling("Previous").getLastElement();
-            if (pl == null) {
-                $($(recordListPanel).findDescendants("[data-record-panel]").getLastElement()).setFocus();
+        else if (e.key == "ArrowUp" || e.key == "ArrowDown") {
+            const panels = $(recordListPanel).findDescendants("[data-record-panel]").getElements();
+            let index = panels.indexOf(element);
+            if (index < 0) {
+                return;
             }
-            else {
-                $(pl).setFocus();
-                e.preventDefault();
-            }
-        }
-        else if (e.key == "ArrowDown") {
-            const pl = $(element).getSibling("Next").getFirstElement();
-            if (pl == null) {
-                $(recordListPanel).findDescendants("[data-record-panel]").setFocus();
-            }
-            else {
-                $(pl).setFocus();
-                e.preventDefault();
+            e.preventDefault();
+            const step = e.key == "ArrowDown" ? 1 : -1;
+            for (let i = 0; i < panels.length; i++) {
+                index = (index + step + panels.length) % panels.length;
+                if (this.isVisible(panels[index])) {
+                    $(panels[index]).setFocus();
+                    break;
+                }
             }
         }
     }

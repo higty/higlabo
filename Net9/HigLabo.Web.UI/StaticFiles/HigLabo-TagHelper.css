@@ -544,6 +544,7 @@ dialog {
   line-height: 1;
 }
 .input-checkbox label {
+  position: relative;
   display: inline-flex;
   align-items: center;
   cursor: pointer;
@@ -553,9 +554,16 @@ dialog {
   height: 24px;
 }
 .input-checkbox input {
-  display: none;
-  width: 0;
-  height: 0;
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.input-checkbox input:focus-visible + .box {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 .input-checkbox .box {
   display: grid;

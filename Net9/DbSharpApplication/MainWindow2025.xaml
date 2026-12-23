@@ -29,6 +29,9 @@
                 <MenuItem Name="m0005" Header="_SaveAs" Click="m0005_Click"></MenuItem>
                 <MenuItem Name="m0006" Header="Close" Click="m0006_Click"></MenuItem>
             </MenuItem>
+            <MenuItem Name="HelpMenu" Header="_Help" FontSize="18" Padding="8,4">
+                <MenuItem Name="CopyAiPromptMenuItem" Header="Copy _AI Prompt" Click="CopyAiPromptMenuItem_Click" />
+            </MenuItem>
         </Menu>
         
         <TabControl Grid.Row="1" SelectionChanged="TabControl_SelectionChanged">

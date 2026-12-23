@@ -41,20 +41,25 @@ public class DatabaseDefinitionFileGenerator
         this.ConnectionString = connectionString;
     }
 
-    public async Task<String> CreateTableFile()
+    public async Task<DatabaseDefinitionData> LoadDefinitionsAsync()
+    {
+        var reader = new SqlServerDatabaseDefinitionReader(this.ConnectionString);
+        var definition = await reader.ReadAsync();
+        foreach (var item in definition.Tables.Cast<DatabaseObject>()
+            .Concat(definition.Views)
+            .Concat(definition.UserDefinedTableTypes)
+            .Concat(definition.StoredFunctions)
+            .Concat(definition.StoredProcedures))
+        {
+            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(item.Name));
+        }
+        return definition;
+    }
+    public String CreateTableFile(DatabaseDefinitionData definition)
     {
         var l = new List<DatabaseObjectDefinition>();
         var reader = new SqlServerDatabaseSchemaReader(this.ConnectionString);
-        var tableList = await reader.GetTablesAsync();
-
-        var tt = new List<Table>();
-        foreach (var item in tableList)
-        {
-            var t = await reader.GetTableAsync(item.Name);
-            if (t.HasPrimaryKeyColumn() == false) { continue; }
-            tt.Add(t);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(t.Name));
-        }
+        var tt = definition.Tables.Where(el => el.HasPrimaryKeyColumn()).ToList();
         foreach (var t in tt)
         {
             if (l.Exists(el => el.Name == t.Name)) { continue; }
@@ -92,33 +97,26 @@ public class DatabaseDefinitionFileGenerator
         }
     }
 
-    public async Task<String> CreateStoredProcedureFile()
+    public String CreateStoredProcedureFile(DatabaseDefinitionData definition)
     {
         var l = new List<DatabaseObjectDefinition>();
-        var reader = new SqlServerDatabaseSchemaReader(this.ConnectionString);
-        var viewList = await reader.GetViewsAsync();
-        var udtList = await reader.GetUserDefinedTableTypesAsync();
-        var spList = await reader.GetStoredProceduresAsync();
+        var spList = definition.StoredProcedures;
 
-        foreach (var item in viewList)
+        foreach (var item in definition.Views)
         {
             var o = new DatabaseObjectDefinition(item);
             l.Add(o);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(o.Name));
         }
-        foreach (var item in udtList)
+        foreach (var item in definition.UserDefinedTableTypes)
         {
             var o = new DatabaseObjectDefinition(item);
-            var u = await reader.GetUserDefinedTableTypeAsync(o.Name);
-            o.BodyText = u.GetDefinitionText();
+            o.BodyText = item.GetDefinitionText();
             l.Add(o);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(o.Name));
         }
-        foreach (var item in await reader.GetStoredFunctionsAsync())
+        foreach (var item in definition.StoredFunctions)
         {
             var o = new DatabaseObjectDefinition(item);
             l.Add(o);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(o.Name));
         }
         foreach (var sp in spList)
         {
@@ -127,7 +125,6 @@ public class DatabaseDefinitionFileGenerator
             FindDependencyStoredProcedure(o, spList);
 
             l.Add(o);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(o.Name));
         }
         return this.CreateFileText(l);
     }
@@ -230,20 +227,12 @@ public class DatabaseDefinitionFileGenerator
         }
     }
 
-    public async Task<String> CreateTableSchemeJsonText()
+    public String CreateTableSchemeJsonText(DatabaseDefinitionData definition)
     {
-        var l = new List<DatabaseObjectDefinition>();
-        var reader = new SqlServerDatabaseSchemaReader(this.ConnectionString);
-        var tableList = await reader.GetTablesAsync();
-
-        var schemeData = new SchemeData();
-        foreach (var item in tableList)
+        var schemeData = new SchemeData()
         {
-            var t = await reader.GetTableAsync(item.Name);
-            if (t.HasPrimaryKeyColumn() == false) { continue; }
-            schemeData.Tables.Add(t);
-            this.Loaded?.Invoke(this, new DatabaseObjectDefinitionLoadedEventArgs(t.Name));
-        }
+            Tables = definition.Tables.Where(el => el.HasPrimaryKeyColumn()).ToList(),
+        };
         return JsonConvert.SerializeObject(schemeData);
     }
 }

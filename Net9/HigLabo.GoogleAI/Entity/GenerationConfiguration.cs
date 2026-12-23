@@ -34,4 +34,6 @@ public class ImageConfiguration
 {
     public string? AspectRatio { get; set; }
     public string? ImageSize { get; set; }
+    public string? Background { get; set; }
+    public string? Task { get; set; }
 }

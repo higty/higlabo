@@ -24,4 +24,8 @@
     <TypeScriptCompile Include="wwwroot\Views\Home\Home.ts" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="6.0.10" />
+  </ItemGroup>
+
 </Project>

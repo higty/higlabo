@@ -24,4 +24,8 @@
     <ProjectReference Include="..\HigLabo.Mapper\HigLabo.Mapper.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+  </ItemGroup>
+
 </Project>

@@ -27,6 +27,7 @@ namespace DbSharpApplication;
 /// </summary>
 public partial class MainWindow2025 : Window
 {
+    private bool _IsClosing;
     public MainWindowViewModel ViewModel { get; set; } = new MainWindowViewModel();
 
     public MainWindow2025()
@@ -100,6 +101,8 @@ public partial class MainWindow2025 : Window
         this.m0004.Header = T.Text.Get("_Save", "保存(_S)");
         this.m0005.Header = T.Text.Get("Save _As", "名前を付けて保存(_A)");
         this.m0006.Header = T.Text.Get("E_xit", "終了(_X)");
+        this.HelpMenu.Header = T.Text.Get("_Help", "ヘルプ(_H)");
+        this.CopyAiPromptMenuItem.Header = T.Text.Get("Copy _AI Prompt", "AI用プロンプトをコピー(_A)");
 
         this.SettingTab.Header = T.Text.Settings;
         this.ConnectionStringTab.Header = T.Text.ConnectionString;
@@ -124,14 +127,14 @@ public partial class MainWindow2025 : Window
         this.GenerateButton.Content = T.Text.Generate + "(_G)";
     }
 
-    private void m0001_Click(object sender, RoutedEventArgs e)
+    private async void m0001_Click(object sender, RoutedEventArgs e)
     {
         SaveFileDialog dlg = new SaveFileDialog();
 
         dlg.Filter = ConfigData.DialogFilter;
         if (dlg.ShowDialog() == true)
         {
-            this.SaveSchemaFile(dlg.FileName);
+            await this.SaveSchemaFileAsync(dlg.FileName);
         }
         this.SetBinding();
     }
@@ -167,31 +170,94 @@ public partial class MainWindow2025 : Window
         }
         this.OpenSchemaFile(path);
     }
-    private void m0004_Click(object sender, RoutedEventArgs e)
+    private async void m0004_Click(object sender, RoutedEventArgs e)
     {
-        ConfigData.Current.Save();
+        await ConfigData.Current.SaveAsync(this);
     }
-    private void m0005_Click(object sender, RoutedEventArgs e)
+    private async void m0005_Click(object sender, RoutedEventArgs e)
     {
         SaveFileDialog dlg = new SaveFileDialog();
 
         dlg.Filter = ConfigData.DialogFilter;
         if (dlg.ShowDialog() == true)
         {
-            this.SaveSchemaFile(dlg.FileName);
+            await this.SaveSchemaFileAsync(dlg.FileName);
         }
     }
-    private void SaveSchemaFile(String fileName)
+    private async Task SaveSchemaFileAsync(String fileName)
     {
         ConfigData.Current.SchemeFilePath = fileName;
         ConfigData.Current.SchemeFilePathList.Add(fileName);
-        ConfigData.Current.Save();
         this.SchemeFilePath.Content = ConfigData.Current.SchemeFilePath;
         this.SetRecentFilesBinding();
+        await ConfigData.Current.SaveAsync(this);
     }
     private void m0006_Click(object sender, RoutedEventArgs e)
     {
         this.Close();
+    }
+
+    private void CopyAiPromptMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var setting = this.GetSelectedGenerateSetting();
+        if (setting == null || this.GenerateSettingListView.SelectedItems.Count != 1
+            || String.IsNullOrWhiteSpace(setting.Name) || setting.Name.StartsWith("--")
+            || setting.Name.Any(Char.IsControl)
+            || SchemeData.Current.GenerateSettingList.Count(x => x.Name == setting.Name) != 1)
+        {
+            MessageBox.Show(this, T.Text.Get("Select one generation setting with a unique, valid name in Playground.",
+                "Playground で、重複のない有効な名前の生成設定を1つ選択してください。"));
+            return;
+        }
+        var schemePath = ConfigData.Current.GetSchemeFilePath();
+        if (!File.Exists(schemePath))
+        {
+            MessageBox.Show(this, T.Text.Get("Save the scheme file first.", "先にスキーマファイルを保存してください。"));
+            return;
+        }
+
+        // PowerShell also treats curly single quotes as string delimiters.
+        static string Quote(string value) => "'" + value.Replace("'", "''").Replace("‘", "‘‘").Replace("’", "’’")
+            .Replace("‚", "‚‚").Replace("‛", "‛‛") + "'";
+
+        var appPath = Environment.ProcessPath ?? Environment.GetCommandLineArgs()[0];
+        var instructions = T.Text.Get(
+            """
+            Use DbSharpApplication in PowerShell. First read --help-ai below, then use list and inspect to verify the saved targets.
+            Work offline. Do not access the database or credentials, share raw XML or edit generated C# by hand.
+            Generate only the requested objects. Use --save only when explicitly requested and after closing the GUI.
+            If you cannot run local commands, ask me to paste the --help-ai output first, then give me the commands to run.
+            """,
+            """
+            PowerShell で DbSharpApplication を使ってください。まず下記の --help-ai で仕様を読み、list と inspect で保存済みの対象を確認してください。
+            DB 接続や認証情報の参照、XML 全文の共有、生成済み C# の直接編集はしないでください。
+            生成は依頼した対象に限定し、--save は明示的に依頼した場合に GUI を閉じてから使ってください。
+            ローカルで実行できない場合は、まず私に --help-ai の出力を求め、仕様を確認してから実行手順を提示してください。
+            """);
+        var prompt = $"""
+            {instructions}
+
+            ```powershell
+            $app = {Quote(appPath)}
+            $scheme = {Quote(System.IO.Path.GetFullPath(schemePath))}
+            $setting = {Quote(setting.Name)}
+            & $app --help-ai | Out-Host
+            ```
+
+            {T.Text.Get("My request", "依頼内容")}
+            """;
+        try
+        {
+            Clipboard.SetText(prompt + Environment.NewLine);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            MessageBox.Show(this, T.Text.Get("Could not copy to the clipboard. Please try again.",
+                "クリップボードにコピーできませんでした。もう一度お試しください。"));
+            return;
+        }
+        MessageBox.Show(this, T.Text.Get("Prompt copied. Save and close the GUI, then paste the prompt and add your request.",
+            "コピーしました。スキーマファイルを保存して GUI を閉じてから、プロンプトを貼り付けて依頼内容を追記してください。"));
     }
 
     private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
@@ -434,9 +500,26 @@ public partial class MainWindow2025 : Window
         }
     }
 
-    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        ConfigData.Current.Save();
+        e.Cancel = true;
+        if (this._IsClosing || ConfigData.Current.IsSaving) { return; }
+
+        this._IsClosing = true;
+        try
+        {
+            // Let the current Closing event finish before attempting to close again.
+            await Task.Yield();
+            if (await ConfigData.Current.SaveAsync(this))
+            {
+                this.Closing -= MainWindow_Closing;
+                this.Close();
+            }
+        }
+        finally
+        {
+            this._IsClosing = false;
+        }
     }
 
     private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)

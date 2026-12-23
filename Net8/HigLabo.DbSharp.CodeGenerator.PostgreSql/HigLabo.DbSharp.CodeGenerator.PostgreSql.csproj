@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<Version>8.0.0.3</Version>
+		<Version>8.0.0.4</Version>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<Company>HigLabo</Company>
 		<Authors>Higty</Authors>
@@ -27,6 +27,10 @@
 		<ProjectReference Include="..\HigLabo.DbSharp\HigLabo.DbSharp.csproj" />
 		<ProjectReference Include="..\HigLabo.Data.PostgreSql\HigLabo.Data.PostgreSql.csproj" />
 	</ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+  </ItemGroup>
 
 </Project>
 

@@ -356,6 +356,7 @@ dialog {
     line-height: 1;
 
     label {
+        position: relative;
         display: inline-flex;
         align-items: center;
         cursor: pointer;
@@ -366,9 +367,17 @@ dialog {
     }
 
     input {
-        display: none;
-        width: 0;
-        height: 0;
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    input:focus-visible + .box {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
     }
 
     .box {

@@ -68,3 +68,14 @@ public class ImageGenerationTool : Tool
     public string? Size { get; set; }
     public ImageGenerationTool() : base("image_generation") { }
 }
+
+public class ClockTool : Tool
+{
+    public ClockTool() : base("clock") { }
+}
+
+public class VideoReadTool : Tool
+{
+    public string Execution { get; set; } = "server";
+    public VideoReadTool() : base("video_read") { }
+}

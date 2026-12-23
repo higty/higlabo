@@ -19,6 +19,30 @@ dotnet publish DbSharpApplication.csproj -c Release -f net10.0-windows -p:Publis
 
 The output is `bin\publish\win-x64\DbSharpApplication.exe`. Distribute this executable alone. Runtime libraries and content are bundled into the executable and extracted to a temporary cache on first launch. Application settings continue to be saved under `%USERPROFILE%\HigLabo\DbSharpApplication`.
 
+### Command line
+
+Run without arguments to open the GUI. The CLI works offline using definitions saved in a scheme XML file. Use the GUI to update definitions and save them first.
+
+For ChatGPT or another assistant, select one generation setting in **Playground** and choose **Help > Copy AI Prompt**. Save and close the GUI, then paste the prompt and append your request. The prompt includes the executable path, scheme path and selected setting name. Review these before sharing. If the assistant cannot run PowerShell on your PC, run the help command in the prompt and share its output.
+
+The [CLI guide](Docs/CLI.md) is embedded in the executable. No separate Markdown file is required. Pipe to `Out-Host` to wait for the Windows executable in PowerShell and check `$LASTEXITCODE` after each command.
+
+```powershell
+$app = '.\bin\publish\win-x64\DbSharpApplication.exe'
+$scheme = '..\HigLabo.DbSharp.Sample\SchemeData.xml'
+& $app --version | Out-Host
+& $app --help | Out-Host
+& $app --help-ai | Out-Host
+& $app list --help | Out-Host
+& $app inspect --help | Out-Host
+& $app generate --help | Out-Host
+& $app list $scheme | Out-Host
+& $app inspect $scheme --setting DbSharpSample_SqlServer --name Usp_SelectMultiTable | Out-Host
+& $app generate $scheme --setting DbSharpSample_SqlServer --name Usp_SelectMultiTable --output .\Generated | Out-Host
+```
+
+`generate` overwrites matching C# files. Without `--name` it generates all saved objects matching the optional type. Use `--save` only to persist edits to the XML after generation.
+
 ### How to use
 The step are
 

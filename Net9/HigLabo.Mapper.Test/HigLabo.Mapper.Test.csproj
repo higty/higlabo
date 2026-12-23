@@ -6,7 +6,7 @@
 	  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	  <IsTestProject>true</IsTestProject>
 	  <IsPackable>false</IsPackable>
-	  <Version>10.0.0.0</Version>
+	  <Version>10.0.0.1</Version>
 	  <NoWarn>1591;NETSDK1138</NoWarn>
   </PropertyGroup>
 
@@ -26,6 +26,10 @@
   <ItemGroup>
     <ProjectReference Include="..\HigLabo.Core\HigLabo.Core.csproj" />
     <ProjectReference Include="..\HigLabo.Mapper\HigLabo.Mapper.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

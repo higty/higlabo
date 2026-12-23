@@ -15,6 +15,7 @@ public static class ModelNames
     public const string Gemini_2_5_Flash_Lite_Preview_09_2025 = "gemini-2.5-flash-lite-preview-09-2025";
 
     public const string Gemini_4_Hydrogen = "gemini-4-hydrogen";
+    public const string Gemini_4_Neon = "gemini-4-neon";
     public const string Gemini_4_Carbon = "gemini-4-carbon";
     public const string Gemini_4_Argon = "gemini-4-argon";
 
@@ -31,6 +32,8 @@ public static class ModelNames
     public const string Gemini_3_1_Flash_Lite_Preview = "gemini-3.1-flash-lite-preview";
 
     // ===== Gemini Image =====
+    public const string Gemini_Nano_Banana_3 = "gemini-nano-banana-3";
+    public const string Gemini_Nano_Banana_2_1 = "gemini-nano-banana-2.1";
     public const string Gemini_3_Pro_Image = "gemini-3-pro-image";
     public const string Gemini_3_Pro_Image_Preview = "gemini-3-pro-image-preview";
     public const string Gemini_3_1_Flash_Image = "gemini-3.1-flash-image";
@@ -42,6 +45,10 @@ public static class ModelNames
     public const string Gemini_Omni_Flash_Preview = "gemini-omni-flash-preview";
 
     // ===== Audio =====
+    public const string Gemini_Transcribe_1 = "gemini-transcribe-1";
+    public const string Gemini_Transcribe_Live_1 = "gemini-transcribe-live-1";
+    public const string Gemini_4_Live = "gemini-4-live";
+    public const string Gemini_4_Live_Translate = "gemini-4-live-translate";
     public const string Gemini_3_8_Flash_Tts = "gemini-3.8-flash-tts";
     public const string Gemini_3_8_Flash_Lite_Tts = "gemini-3.8-flash-lite-tts";
     public const string Gemini_3_8_Live = "gemini-3.8-live";
@@ -91,6 +98,8 @@ public static class ModelNames
         // Standard paid-tier token pricing: https://aistudio.google.com/docs/pricing
         switch (modelName.Trim().ToLowerInvariant())
         {
+            case Gemini_4_Neon:
+                return CalculateCost(usage, 3.00m, 0.15m, 15.00m);
             case Gemini_4_Hydrogen:
                 return CalculateCost(usage, 1.50m, 0.075m, 7.50m);
             case Gemini_4_Carbon:

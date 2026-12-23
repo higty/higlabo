@@ -90,7 +90,7 @@ public class SqlServerDatabaseSchemaReader : DatabaseSchemaReader
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.ToString());
-                System.Diagnostics.Debugger.Break();
+                if (Debugger.IsAttached) { Debugger.Break(); }
                 if (db.OnTransaction == true)
                 {
                     db.RollBackTransaction();
