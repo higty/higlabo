@@ -38,4 +38,13 @@ public class VimeoEmbedHtmlConverter : RegexHtmlConverter, IUrlConverter
         return String.Format("<iframe src=\"https://player.vimeo.com/video/{0}\"", videoID)
              + " frameborder=\"0\" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe>";
     }
+    public static EmbedHtmlResult? CreateEmbedHtml(Uri uri)
+    {
+        if (EmbedHtmlResult.IsValidUrl(uri) == false || uri.Host is not ("vimeo.com" or "www.vimeo.com" or "player.vimeo.com")) { return null; }
+        var video = Regex.Match(uri.AbsolutePath.TrimEnd('/'), uri.Host == "player.vimeo.com" ? @"^/video/([0-9]+)$" : @"^/(?:channels/[\w-]+/)?([0-9]+)$");
+        if (video.Success == false) { return null; }
+
+        var player = $"https://player.vimeo.com/video/{video.Groups[1].Value}";
+        return EmbedHtmlResult.CreateIframe("Vimeo", uri.GetLeftPart(UriPartial.Path), player, 0);
+    }
 }

@@ -1,21 +1,19 @@
 import { $ } from "./HtmlElementQuery.js";
 export class OrdinalPanel {
     dragElement;
-    dragStartTimeTicks;
     offsetX;
     offsetY;
     dragList;
+    dragPlaceholder;
     dropElement;
     dropBefore = false;
     dragging = false;
     startX;
     startY;
     suppressClick = false;
-    constructor() {
-        this.dragStartTimeTicks = new Date().getTime();
-    }
     initialize() {
-        $("body").on("mousedown", "[ordinal-panel]", this.dragStart.bind(this));
+        $("body").on("click", "[ordinal-move]", this.moveClick.bind(this));
+        $("body").on("mousedown", "[ordinal-list] > [ordinal-panel]", this.dragStart.bind(this));
         $("body").mousemove(this.drag.bind(this));
         $("body").mouseup(this.dragEnd.bind(this));
         document.addEventListener("click", e => {
@@ -25,25 +23,41 @@ export class OrdinalPanel {
             }
         }, true);
     }
-    dragStart(target, e) {
-        const list = target.closest("[ordinal-list]");
-        if (list != null) {
-            if (e.button != 0 || !(e.target instanceof Element)
-                || e.target.closest("[ordinal-handle]") == null || target.parentElement !== list) {
-                return;
-            }
+    moveClick(target) {
+        const panel = target.closest("[ordinal-panel]");
+        const list = panel?.parentElement;
+        if (!list?.hasAttribute("ordinal-list")) {
+            return;
         }
-        else {
-            this.clearTextSelection();
-            if ($(e.target).getTagName() == "IMG") {
-                e.preventDefault();
-                return;
-            }
-            this.dragStartTimeTicks = new Date().getTime();
+        const up = target.getAttribute("ordinal-move") == "-1";
+        const sibling = up ? panel.previousElementSibling : panel.nextElementSibling;
+        if (!sibling?.hasAttribute("ordinal-panel")) {
+            return;
+        }
+        sibling.insertAdjacentElement(up ? "beforebegin" : "afterend", panel);
+        const next = up ? panel.previousElementSibling : panel.nextElementSibling;
+        const focus = next?.hasAttribute("ordinal-panel") ? target
+            : panel.querySelector(up ? '[ordinal-move="1"]' : '[ordinal-move="-1"]');
+        focus?.focus({ preventScroll: true });
+        focus?.scrollIntoView({ block: "nearest" });
+        this.orderChanged(list, panel);
+    }
+    orderChanged(list, panel) {
+        panel.setAttribute("ordinal-moved", "true");
+        panel.addEventListener("animationend", () => panel.removeAttribute("ordinal-moved"), { once: true });
+        list.dispatchEvent(new Event("ordinal-change", { bubbles: true }));
+    }
+    dragStart(target, e) {
+        if (e.button != 0 || !(e.target instanceof Element) || e.target.closest("[ordinal-move],[delete-record]")) {
+            return;
+        }
+        const handle = e.target.closest("[ordinal-handle]");
+        if (handle?.closest("[ordinal-panel]") !== target) {
+            return;
         }
         const rect = target.getBoundingClientRect();
         this.dragElement = target;
-        this.dragList = list;
+        this.dragList = target.parentElement;
         this.offsetX = e.clientX - rect.left;
         this.offsetY = e.clientY - rect.top;
         this.startX = e.clientX;
@@ -57,66 +71,57 @@ export class OrdinalPanel {
             return;
         }
         if (!this.dragging) {
-            if (this.dragList != null) {
-                if (Math.hypot(e.clientX - this.startX, e.clientY - this.startY) < 5) {
-                    return;
-                }
-            }
-            else if (new Date().getTime() - this.dragStartTimeTicks < 300) {
+            if (Math.hypot(e.clientX - this.startX, e.clientY - this.startY) < 5) {
                 return;
             }
-            $(pl).setStyle("width", pl.getBoundingClientRect().width + "px");
+            const rect = pl.getBoundingClientRect();
+            const style = getComputedStyle(pl);
+            this.dragPlaceholder = document.createElement("div");
+            this.dragPlaceholder.style.height = rect.height + "px";
+            this.dragPlaceholder.style.marginTop = style.marginTop;
+            this.dragPlaceholder.style.marginBottom = style.marginBottom;
+            pl.before(this.dragPlaceholder);
+            $(pl).setStyle("width", rect.width + "px");
             $(pl).setStyle("position", "fixed");
             $(pl).setStyle("pointer-events", "none");
             $(pl).setAttribute("draging", "true");
-            if (this.dragList != null) {
-                pl.querySelectorAll("details[open]").forEach(x => x.removeAttribute("open"));
-            }
+            pl.querySelectorAll("details[open]").forEach(x => x.removeAttribute("open"));
             this.dragging = true;
         }
         $(pl).setStyle("left", (e.clientX - this.offsetX) + "px");
         $(pl).setStyle("top", (e.clientY - this.offsetY) + "px");
-        if (this.dragList != null) {
-            const panels = Array.from(this.dragList.children).filter(x => x.hasAttribute("ordinal-panel") && x !== pl);
-            panels.forEach(x => x.removeAttribute("drop-mouse-over"));
-            this.dropElement = null;
-            const listRect = this.dragList.getBoundingClientRect();
-            if (e.clientX >= listRect.left && e.clientX <= listRect.right && e.clientY >= listRect.top && e.clientY <= listRect.bottom) {
-                const target = panels.find(x => e.clientY < x.getBoundingClientRect().bottom) ?? panels[panels.length - 1];
-                if (target != null) {
-                    const rect = target.getBoundingClientRect();
-                    this.dropBefore = e.clientY < rect.top + rect.height / 2;
-                    this.dropElement = target;
-                    target.setAttribute("drop-mouse-over", this.dropBefore ? "before" : "after");
+        for (let parent = this.dragList; parent != null; parent = parent.parentElement) {
+            if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+                const rect = parent.getBoundingClientRect();
+                if (e.clientY < rect.top + 40) {
+                    parent.scrollBy(0, -20);
                 }
-            }
-            for (let parent = this.dragList.parentElement; parent != null; parent = parent.parentElement) {
-                if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
-                    const rect = parent.getBoundingClientRect();
-                    if (e.clientY < rect.top + 40) {
-                        parent.scrollBy(0, -20);
-                    }
-                    else if (e.clientY > rect.bottom - 40) {
-                        parent.scrollBy(0, 20);
-                    }
-                    break;
+                else if (e.clientY > rect.bottom - 40) {
+                    parent.scrollBy(0, 20);
                 }
+                break;
             }
         }
-        else {
-            const target = this.getDropTarget(pl, e);
-            if (target !== this.dropElement) {
-                this.dropElement?.removeAttribute("drop-mouse-over");
-                this.dropElement = target;
-                target?.setAttribute("drop-mouse-over", "true");
-            }
-        }
+        this.updateListDropTarget(e);
         this.clearTextSelection();
         e.preventDefault();
     }
-    getDropTarget(pl, e) {
-        const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[ordinal-panel]");
-        return target != null && target !== pl && target.parentElement === pl.parentElement ? target : null;
+    updateListDropTarget(e) {
+        this.dropElement?.removeAttribute("drop-mouse-over");
+        this.dropElement = null;
+        const listRect = this.dragList.getBoundingClientRect();
+        if (e.clientX < listRect.left || e.clientX > listRect.right || e.clientY < listRect.top || e.clientY > listRect.bottom) {
+            return;
+        }
+        const panels = Array.from(this.dragList.children).filter(x => x.hasAttribute("ordinal-panel") && x !== this.dragElement);
+        const target = panels.find(x => e.clientY < x.getBoundingClientRect().bottom) ?? panels[panels.length - 1];
+        if (target == null) {
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        this.dropBefore = e.clientY < rect.top + rect.height / 2;
+        this.dropElement = target;
+        target.setAttribute("drop-mouse-over", this.dropBefore ? "before" : "after");
     }
     dragEnd(e) {
         const pl = this.dragElement;
@@ -126,18 +131,16 @@ export class OrdinalPanel {
         const list = this.dragList;
         let changed = false;
         if (this.dragging) {
-            if (list == null) {
-                this.getDropTarget(pl, e)?.insertAdjacentElement("afterend", pl);
+            this.updateListDropTarget(e);
+            this.dragPlaceholder.remove();
+            this.dragPlaceholder = null;
+            if (this.dropElement != null) {
+                const previous = pl.previousElementSibling;
+                this.dropElement.insertAdjacentElement(this.dropBefore ? "beforebegin" : "afterend", pl);
+                changed = previous !== pl.previousElementSibling;
             }
-            else {
-                if (this.dropElement != null) {
-                    const previous = pl.previousElementSibling;
-                    this.dropElement.insertAdjacentElement(this.dropBefore ? "beforebegin" : "afterend", pl);
-                    changed = previous !== pl.previousElementSibling;
-                }
-                this.suppressClick = true;
-                setTimeout(() => this.suppressClick = false, 0);
-            }
+            this.suppressClick = true;
+            setTimeout(() => this.suppressClick = false, 0);
             $(pl).removeAttribute("draging");
             for (const name of ["position", "pointer-events", "left", "top", "width"]) {
                 $(pl).removeStyle(name);
@@ -149,7 +152,7 @@ export class OrdinalPanel {
         this.dropElement = null;
         this.dragging = false;
         if (changed) {
-            list.dispatchEvent(new Event("ordinal-change", { bubbles: true }));
+            this.orderChanged(list, pl);
         }
     }
     clearTextSelection() {

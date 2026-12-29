@@ -13,6 +13,7 @@ public class InputRecordListPanelTagHelper : TagHelper
     public bool PreventDefault { get; set; } = false;
 
     public bool AllowSearch { get; set; } = true;
+    public bool OrdinalList { get; set; } = false;
     public bool FooterVisible { get; set; } = true;
     public bool SearchDefaultList { get; set; } = false;
     public string ApiPath { get; set; } = "";
@@ -42,6 +43,7 @@ public class InputRecordListPanelTagHelper : TagHelper
             var div = new TagBuilder("div");
             div.AddCssClass("record-list-panel");
             div.Attributes.Add("record-list-panel", "true");
+            if (this.OrdinalList) { div.Attributes.Add("ordinal-list", "true"); }
             div.InnerHtml.AppendHtml(await output.GetChildContentAsync());
             output.Content.AppendHtml(div);
         }

@@ -5,6 +5,7 @@ import { ItemGroup } from "./ItemGroup.js";
 export class DataRecordPopupPanel {
     currentPanel = null;
     targetPanel = null;
+    openerPanel = null;
     positionPanel = null;
     htmx = new Htmx();
     higLaboJson = new HigLaboJson();
@@ -15,6 +16,7 @@ export class DataRecordPopupPanel {
         $("body").on("keydown", "[show-data-record-popup-panel]", this.panel_Keydown.bind(this));
         $("body").on("click", "[selection-mode='Template'][add-type='Template'] > [add-template]", this.addTemplate_Click.bind(this));
         $("body").on("keydown", "[selection-mode='Template'][add-type='Template'] > [add-template]", this.addTemplate_Keydown.bind(this));
+        $("body").on("keydown", "#data-record-popup-panel", this.popupPanel_Keydown.bind(this));
         $("body").on("click", "#data-record-popup-panel [search-button]", this.searchButton_Click.bind(this));
         $("body").on("keydown", "#data-record-popup-panel [search-textbox]", this.searchTextbox_Keydown.bind(this));
         $("body").on("click", "#data-record-popup-panel [data-record-panel]", this.dataRecordPanel_Click.bind(this));
@@ -102,6 +104,7 @@ export class DataRecordPopupPanel {
         if (this.currentPanel == null || this.targetPanel == null || this.positionPanel == null) {
             return;
         }
+        this.openerPanel = element;
         $(dpl).setAttribute("hx-post", $(this.currentPanel).getAttribute("hx-post"));
         if ($(dpl).getAttribute("hx-post") == "") {
             $(dpl).setAttribute("hx-post", $(this.currentPanel).getAttribute("api-path"));
@@ -273,15 +276,20 @@ export class DataRecordPopupPanel {
         div.scrollIntoView();
         $(div).findDescendants("input[type='text']").setFocus();
     }
+    popupPanel_Keydown(element, e) {
+        if (e.key != "Escape" || e.isComposing || e.defaultPrevented) {
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        this.hide();
+    }
     searchButton_Click(element, e) {
         this.htmx.trigger("#data-record-popup-panel", "data-record-popup-panel-search");
     }
     searchTextbox_Keydown(element, e) {
         if (e.key == "Enter") {
             this.htmx.trigger("#data-record-popup-panel", "data-record-popup-panel-search");
-        }
-        if (e.key == "Escape") {
-            this.hide();
         }
         if (e.key == "ArrowDown") {
             const pl = $(this.getDataRecordPopupPanel()).findDescendants("[record-list-panel] [data-record-panel]").getFirstElement();
@@ -306,29 +314,31 @@ export class DataRecordPopupPanel {
         this.recordSelected(pl);
     }
     dataRecordPanel_Keydown(element, e) {
-        const recordListPanel = $(e.target).findAncestors("[record-list-panel]").getFirstElement();
-        if (e.key == "Escape") {
-            $(this.getDataRecordPopupPanel()).findDescendants("[search-textbox]").setFocus();
-        }
-        else if (e.key == "Enter") {
+        if (e.key == "Enter") {
             this.recordSelected(element);
         }
         else if (e.key == "ArrowUp" || e.key == "ArrowDown") {
-            const panels = $(recordListPanel).findDescendants("[data-record-panel]").getElements();
-            let index = panels.indexOf(element);
-            if (index < 0) {
-                return;
-            }
             e.preventDefault();
-            const step = e.key == "ArrowDown" ? 1 : -1;
-            for (let i = 0; i < panels.length; i++) {
-                index = (index + step + panels.length) % panels.length;
-                if (this.isVisible(panels[index])) {
-                    $(panels[index]).setFocus();
-                    break;
+            this.focusNextRecord(element, e.key == "ArrowDown" ? 1 : -1);
+        }
+    }
+    focusNextRecord(element, step) {
+        const recordListPanel = $(element).findAncestors("[record-list-panel]").getFirstElement();
+        const panels = $(recordListPanel).findDescendants("[data-record-panel]").getElements();
+        let index = panels.indexOf(element);
+        if (index < 0) {
+            return false;
+        }
+        for (let i = 1; i < panels.length; i++) {
+            index = (index + step + panels.length) % panels.length;
+            if (this.isVisible(panels[index])) {
+                $(panels[index]).setFocus();
+                if (document.activeElement == panels[index]) {
+                    return true;
                 }
             }
         }
+        return false;
     }
     recordSelected(panel) {
         const dpl = this.getDataRecordPopupPanel();
@@ -344,13 +354,8 @@ export class DataRecordPopupPanel {
             if (this.targetPanel != null) {
                 $(this.targetPanel).setInnerHtml("");
                 $(this.targetPanel).setInnerHtml($(pl).getOuterHtml());
-                const cc = $(this.targetPanel).getChildElements();
-                $(cc).removeAttribute("tabindex");
-                $(this.targetPanel).setFocus();
             }
-            $(dpl).addClass("display-none");
-            this.targetPanel = null;
-            this.positionPanel = null;
+            this.hide();
         }
         if ($(dpl).getAttribute("selection-mode") == "Multiple") {
             if (this.targetPanel == null) {
@@ -360,17 +365,16 @@ export class DataRecordPopupPanel {
             const cc = $(this.targetPanel).getChildElements();
             $(cc).removeAttribute("tabindex");
             $(this.targetPanel).setScrollTop(100000);
-            const recordListPanel = $(pl).findAncestors("[record-list-panel]").getFirstElement();
-            const plNext = $(pl).getSibling("Next").getFirstElement();
-            if (plNext == null) {
-                $(recordListPanel).findDescendants("[data-record-panel]").setFocus();
-            }
-            else {
-                $(plNext).setFocus();
-            }
+            const focused = this.focusNextRecord(pl, 1);
             $(pl).remove();
-            if ($(recordListPanel).findDescendants("[data-record-panel]").getElementCount() == 0) {
-                $(dpl).findDescendants("[search-textbox]").setFocus();
+            if (focused == false) {
+                const tx = $(dpl).findDescendants("[search-textbox]").getFirstElement();
+                if (this.isVisible(tx)) {
+                    $(tx).setFocus();
+                }
+                else {
+                    this.hide();
+                }
             }
         }
         this.itemGroup.setCurrentItem(pl);
@@ -398,14 +402,19 @@ export class DataRecordPopupPanel {
     closeButton_Click(element, e) {
         this.hide();
     }
-    hide() {
-        if (this.targetPanel != null) {
-            $(this.targetPanel).setFocus();
-        }
+    hide(restoreFocus = true) {
         const dpl = this.getDataRecordPopupPanel();
         if (dpl != null) {
             $(dpl).addClass("display-none");
         }
+        if (this.openerPanel != null && restoreFocus) {
+            if (this.openerPanel.getAttribute("selection-mode") == "Single") {
+                $(this.openerPanel).findChildren("[data-record-panel]").removeAttribute("tabindex");
+            }
+            $(this.openerPanel).setFocus();
+        }
+        this.openerPanel = null;
+        this.currentPanel = null;
         this.targetPanel = null;
         this.positionPanel = null;
     }
@@ -421,9 +430,7 @@ export class DataRecordPopupPanel {
             $(dpl).hasAttribute("processing") == false) {
             const rect = dpl.getBoundingClientRect();
             if (rect.left > e.clientX || rect.left + rect.width < e.clientX || rect.top > e.clientY || rect.top + rect.height < e.clientY) {
-                $(dpl).addClass("display-none");
-                this.targetPanel = null;
-                this.positionPanel = null;
+                this.hide(false);
             }
         }
     }

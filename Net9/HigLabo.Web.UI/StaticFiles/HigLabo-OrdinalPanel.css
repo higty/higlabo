@@ -270,21 +270,66 @@
   background-color: var(--color-drop-target-bg);
 }
 
-[ordinal-panel] {
-  cursor: move;
+.ordinal-controls {
+  display: none;
 }
-[ordinal-panel] [ordinal-panel-drop-zone-panel] {
-  background-color: var(--color-drop-target-bg);
-  height: 0;
+
+[ordinal-list] > [ordinal-panel] {
+  position: relative;
 }
-[ordinal-panel][drop-mouse-over] [ordinal-panel-drop-zone-panel] {
-  display: block;
-  height: 24px;
+[ordinal-list] > [ordinal-panel] > * > .ordinal-controls {
+  display: flex;
+  align-items: center;
 }
-[ordinal-panel][draging=true] {
-  position: absolute;
+[ordinal-list] > [ordinal-panel] > * > .ordinal-controls [ordinal-move] {
+  display: var(--ordinal-move-display, none);
+  color: inherit;
+  background-color: transparent;
+  border: 0;
+}
+[ordinal-list] > [ordinal-panel] > * > .ordinal-controls [ordinal-move]:hover {
+  background-color: var(--color-panel-menu-hover);
+}
+[ordinal-list] > [ordinal-panel]:first-child > * > .ordinal-controls [ordinal-move="-1"], [ordinal-list] > [ordinal-panel]:last-child > * > .ordinal-controls [ordinal-move="1"] {
+  visibility: hidden;
+}
+[ordinal-list] > [ordinal-panel] [ordinal-handle] {
+  cursor: grab;
+  user-select: none;
+}
+[ordinal-list] > [ordinal-panel][draging=true] {
+  opacity: 0.7;
+  background-color: var(--color-panel-bg);
   z-index: 200;
 }
-[ordinal-panel][draging=true] [ordinal-panel-drop-zone-panel] {
-  display: none;
+[ordinal-list] > [ordinal-panel][drop-mouse-over] {
+  background-color: color-mix(in srgb, var(--color-link) 8%, var(--color-panel-bg));
+}
+[ordinal-list] > [ordinal-panel][drop-mouse-over]::before {
+  content: "";
+  position: absolute;
+  left: var(--ordinal-line-left, 0px);
+  right: 0;
+  height: 3px;
+  border-radius: 4px;
+  background-color: var(--color-link, currentColor);
+  pointer-events: none;
+}
+[ordinal-list] > [ordinal-panel][drop-mouse-over=before]::before {
+  top: var(--ordinal-line-offset, 0px);
+}
+[ordinal-list] > [ordinal-panel][drop-mouse-over=after]::before {
+  bottom: var(--ordinal-line-offset, 0px);
+}
+[ordinal-list] > [ordinal-panel][ordinal-moved] {
+  animation: ordinal-moved 900ms ease-out;
+}
+
+@keyframes ordinal-moved {
+  0%, 40% {
+    box-shadow: inset 0 0 0 2px var(--color-button-bg, currentColor);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
 }

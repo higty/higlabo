@@ -106,6 +106,31 @@
   top: 0;
 }
 
+.position-sticky-top4 {
+  position: sticky;
+  top: 4px;
+}
+
+.position-sticky-top8 {
+  position: sticky;
+  top: 8px;
+}
+
+.position-sticky-top12 {
+  position: sticky;
+  top: 12px;
+}
+
+.position-sticky-top16 {
+  position: sticky;
+  top: 16px;
+}
+
+.position-sticky-top20 {
+  position: sticky;
+  top: 20px;
+}
+
 .overflow-x-auto {
   overflow-x: auto;
 }
